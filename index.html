@@ -46,8 +46,11 @@ body.ui-hidden #uiBtn { opacity: .38; padding: 7px 12px; }
 body.ui-hidden #uiBtn:hover, body.ui-hidden #uiBtn:active { opacity: 1; }
 body.ui-hidden #help, body.ui-hidden #panel, body.ui-hidden #hud, body.ui-hidden #kills,
 body.ui-hidden #weapon, body.ui-hidden #timeBtn, body.ui-hidden #camBtn, body.ui-hidden #viewBtn,
-body.ui-hidden #soundBtn, body.ui-hidden #vhsBtn, body.ui-hidden #touchUI, body.ui-hidden #caption,
+body.ui-hidden #soundBtn, body.ui-hidden #vhsBtn, body.ui-hidden #caption,
 body.ui-hidden #title, body.ui-hidden #fps { display: none !important; }
+/* UI非表示でもコントローラー（左スティック）と右操作ボタンは消さない。
+   消すのはタッチ側の説明と「戻る」だけ */
+body.ui-hidden #touchHint, body.ui-hidden #tReset, body.ui-hidden #stickLabel { display: none !important; }
 body.ui-hidden #crosshair { opacity: 0 !important; }
 #weapon { position: fixed; left: 22px; top: 48px; z-index: 5; font-size: 15px; color: #ffe9c4;
   text-shadow: 0 1px 5px rgba(0,0,0,.85); }
@@ -118,9 +121,9 @@ body.ui-hidden #crosshair { opacity: 0 !important; }
   font-family: "Yu Mincho", "Hiragino Mincho ProN", serif; font-weight: 700;
   background: rgba(122,28,38,.58); border-color: rgba(255,196,170,.65); }
 .tbtn.sub { width: 60px; height: 60px; }
-#tWeapon { right: 108px; bottom: 8px; }          /* 攻撃の左：武器切替 */
-#tRear { right: 84px; bottom: 100px; }           /* 左上斜め：後ろ足（ジャンプ相当） */
-#tView { right: 8px; bottom: 112px; }            /* 攻撃の上：一人称切替 */
+#tWeapon { right: 0; bottom: 104px; }             /* 剣の真上・右端を剣ボタンに揃える：武器切替 */
+#tRear { right: 108px; bottom: 36px; }            /* 左：後ろ足（ジャンプ相当） */
+#tView { right: 84px; bottom: 112px; }            /* 左上斜め：一人称切替 */
 .tbtn.pill { left: 16px; top: 158px; width: auto; height: 38px; padding: 0 16px; border-radius: 999px; font-size: 13px; }
 .tbtn:active, .tbtn.on { background: rgba(176,116,40,.78); }
 .tbtn.big:active, .tbtn.big.on { background: rgba(178,44,54,.82); }
@@ -162,9 +165,9 @@ body.touch #soundBtn { top: 94px; } body.touch #vhsBtn { top: 136px; }
   #touchRight { width: 172px; height: 188px; bottom: calc(10px + env(safe-area-inset-bottom)); }
   .tbtn.big { width: 82px; height: 82px; font-size: 23px; }
   .tbtn.sub { width: 54px; height: 54px; font-size: 13px; }
-  #tWeapon { right: 94px; bottom: 6px; }
-  #tRear { right: 74px; bottom: 86px; }
-  #tView { right: 6px; bottom: 98px; }
+  #tWeapon { right: 0; bottom: 92px; }
+  #tRear { right: 94px; bottom: 30px; }
+  #tView { right: 74px; bottom: 98px; }
   .tbtn.pill { top: 148px; height: 34px; }
   #touchHint { bottom: calc(8px + env(safe-area-inset-bottom)); }
 }
@@ -201,7 +204,7 @@ body.touch #caption { bottom: 36vh; }
 <button id="viewBtn" type="button">一人称（V）</button>
 <button id="soundBtn" type="button">音：入（M）</button>
 <button id="vhsBtn" type="button">VHS：入（G）</button>
-<button id="uiBtn" type="button" title="説明文・HUD・ボタンを隠す／戻す（H）">UIを隠す（H）</button>
+<button id="uiBtn" type="button" title="説明文・HUD・設定ボタンを隠す／戻す（H）。スティックと右操作ボタンは残る">UIを隠す（H）</button>
 
 <div id="hud">
   <div id="gaitNote">立ち止まり</div>
@@ -1377,7 +1380,7 @@ window.Prairie = (function () {
       uSunCol: { value: new T.Color(PALETTES.evening.sun) },
     };
     const sky = new T.Mesh(
-      new T.SphereGeometry(900, 24, 14),
+      new T.SphereGeometry(900, 16, 10),
       new T.ShaderMaterial({
         side: T.BackSide, depthWrite: false, fog: false, uniforms: skyUni,
         vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
@@ -1405,8 +1408,8 @@ window.Prairie = (function () {
     for (let i = 0; i < 18; i++) {
       const a = rand() * Math.PI * 2, r = 380 + rand() * 340;
       const cx = Math.cos(a) * r, cy = 195 + rand() * 110, cz = Math.sin(a) * r;
-      for (let k = 0; k < 4; k++) {           // 小さな膨らみを重ねて雲らしく
-        cloudParts.push([new T.SphereGeometry(1, 7, 5),
+      for (let k = 0; k < 3; k++) {           // 小さな膨らみを重ねて雲らしく
+        cloudParts.push([new T.SphereGeometry(1, 6, 4),
           mat4(cx + (rand() - 0.5) * 70, cy + (rand() - 0.5) * 10, cz + (rand() - 0.5) * 26,
             24 + rand() * 34, 5 + rand() * 6, 12 + rand() * 14, rand() * 3)]);
       }
@@ -1418,8 +1421,8 @@ window.Prairie = (function () {
 
     // ---- 遠山（円錐の合体を二重の輪に）----
     const mtnParts = [];
-    for (let i = 0; i < 44; i++) {
-      const a = i / 44 * Math.PI * 2 + rand() * 0.12;
+    for (let i = 0; i < 36; i++) {
+      const a = i / 36 * Math.PI * 2 + rand() * 0.12;
       const r = 620 + rand() * 150, h = 38 + rand() * 52, w = 230 + rand() * 190;
       mtnParts.push([new T.ConeGeometry(1, 1, 6), mat4(Math.cos(a) * r, h / 2 - 6, Math.sin(a) * r, w, h, w * 0.8, rand() * 3)]);
     }
@@ -1508,7 +1511,7 @@ window.Prairie = (function () {
           }`);
     };
     groundMat.customProgramCacheKey = () => 'prairie-ground';
-    const groundGeo = new T.PlaneGeometry(1000, 1000, 36, 36);
+    const groundGeo = new T.PlaneGeometry(1000, 1000, 28, 28);
     groundGeo.rotateX(-Math.PI / 2);
     const ground = new T.Mesh(groundGeo, groundMat);
     ground.frustumCulled = false;
@@ -1569,16 +1572,16 @@ window.Prairie = (function () {
       return c;
     };
     const grassMat = swayMaterial(new T.MeshLambertMaterial({ side: T.DoubleSide, vertexColors: true }), 0.07, 'grass');
-    makePool(tuftGeometry(9, 0.13, 0.44, 0x46582c, 0xb4c088), grassMat,
-      scatter(560, 78, (r) => { const s = 0.9 + r() * 0.6; return [s, s * (0.85 + r() * 0.45), s]; }, grassTint, 111), 78);
+    makePool(tuftGeometry(8, 0.16, 0.44, 0x46582c, 0xb4c088), grassMat,
+      scatter(440, 78, (r) => { const s = 0.9 + r() * 0.6; return [s, s * (0.85 + r() * 0.45), s]; }, grassTint, 111), 78);
     const susukiMat = swayMaterial(new T.MeshLambertMaterial({ side: T.DoubleSide, vertexColors: true }), 0.13, 'susuki');
-    makePool(tuftGeometry(7, 0.10, 1.10, 0x646c3c, 0xe8dcb4), susukiMat,
-      scatter(150, 92, (r) => { const s = 0.8 + r() * 0.65; return [s, s, s]; },
+    makePool(tuftGeometry(5, 0.12, 1.10, 0x646c3c, 0xe8dcb4), susukiMat,
+      scatter(140, 92, (r) => { const s = 0.8 + r() * 0.65; return [s, s, s]; },
         (r) => new T.Color().setHSL(0.11 + r() * 0.03, 0.36, 0.52 + r() * 0.16), 333), 92);
 
     makePool(new T.DodecahedronGeometry(0.55, 0),
       new T.MeshStandardMaterial({ flatShading: true, roughness: 0.95 }),
-      scatter(40, 380, (r) => { const s = 0.35 + r() * 1.25; return [s, s * (0.5 + r() * 0.5), s, r() * 0.6, r() * 0.6]; },
+      scatter(28, 380, (r) => { const s = 0.35 + r() * 1.25; return [s, s * (0.5 + r() * 0.5), s, r() * 0.6, r() * 0.6]; },
         (r) => new T.Color().setHSL(0.08 + r() * 0.04, 0.10 + r() * 0.12, 0.34 + r() * 0.22), 555, 18), 380);
 
     const m4 = new T.Matrix4(), v3 = new T.Vector3(), s3 = new T.Vector3();
@@ -1612,7 +1615,7 @@ window.Prairie = (function () {
       g.fillStyle = grad; g.fillRect(0, 0, 128, 128);
     }
     const blobTexture = new T.CanvasTexture(blobCv);
-    const blobGeo = new T.CircleGeometry(1, 14); blobGeo.rotateX(-Math.PI / 2);
+    const blobGeo = new T.CircleGeometry(1, 8); blobGeo.rotateX(-Math.PI / 2);
     const blobs = new T.InstancedMesh(blobGeo,
       new T.MeshBasicMaterial({ map: blobTexture, transparent: true, opacity: 0.85, depthWrite: false }), 61);
     blobs.instanceMatrix.setUsage(T.DynamicDrawUsage);
@@ -1700,11 +1703,11 @@ window.Prairie = (function () {
         g.fillRect(x, y, 3, 3);
       }
     }
-    const poleGeo = new T.CylinderGeometry(0.025, 0.03, 2.5, 6);
+    const poleGeo = new T.CylinderGeometry(0.025, 0.03, 2.5, 4, 1, true);
     const poles = new T.InstancedMesh(poleGeo, new T.MeshStandardMaterial({ color: 0x2e2015, roughness: 0.9 }), 61);
     poles.instanceMatrix.setUsage(T.DynamicDrawUsage); poles.frustumCulled = false;
     scene.add(poles);
-    const clothGeo = new T.PlaneGeometry(0.44, 1.32, 1, 6); clothGeo.translate(0.25, -0.66, 0);   // 布は竿の脇に垂らす
+    const clothGeo = new T.PlaneGeometry(0.44, 1.32, 1, 3); clothGeo.translate(0.25, -0.66, 0);   // 布は竿の脇に垂らす
     const clothLeader = new T.InstancedMesh(clothGeo,
       makeClothMaterial(bannerTexture('#f7f2e4', '#151515', '#151515', 'ashikaga'), 0.035, 'edge'), 1);
     const clothFollowers = new T.InstancedMesh(clothGeo,
@@ -1748,7 +1751,7 @@ window.Prairie = (function () {
         g.fillStyle = bg; g.fillRect(0, 0, 160, 640);
         if ((crest || 'ashikaga') === 'hojo') {
           g.strokeStyle = border; g.lineWidth = 7; g.strokeRect(9, 9, 142, 622);
-          [118, 320, 522].forEach((cy) => drawCrest(g, 'hojo', 80, cy, 104, fg));
+          drawCrest(g, 'hojo', 80, 118, 104, fg);   // 紋は旗の一番上に一つだけ
         } else {
           // 足利の意匠：上部に丸に二つ引き、その下に黒帯（従来の青帯の80%幅）、下半分は白無地
           drawCrest(g, 'ashikaga', 80, 124, 112, fg);
@@ -1808,7 +1811,7 @@ window.Prairie = (function () {
       new T.MeshStandardMaterial({ color: 0x33241a, roughness: 0.9 }), noboriPos.length);
     noboriPoles.frustumCulled = false;
     scene.add(noboriPoles);
-    const noboriClothGeo = new T.PlaneGeometry(1.18, 5.0, 3, 6);
+    const noboriClothGeo = new T.PlaneGeometry(1.18, 5.0, 2, 4);
     noboriClothGeo.translate(0.66, -2.5, 0);   // 竿側（左辺）を軸に、はためくのは右側
     noboriTypes.forEach((tex, t) => {
       const list = noboriPos.filter((p) => p.t === t);
@@ -1831,7 +1834,7 @@ window.Prairie = (function () {
 
     // 味方の陣幕：隊列の後ろに張る
     const allyCurtain = new T.Mesh(
-      new T.PlaneGeometry(86, 2.5, 24, 2),
+      new T.PlaneGeometry(86, 2.5, 16, 2),
       makeClothMaterial(curtainTexture('#f2ead8', '#151515', '#151515', 5.4, 'ashikaga'), 0.10, 'hang'));
     allyCurtain.position.set(0, heightAt(0, -50) + 1.45, -50);
     allyCurtain.frustumCulled = false;
@@ -1869,7 +1872,7 @@ window.Prairie = (function () {
       pole.rotation.y = -0.14;
       pole.frustumCulled = false;
       scene.add(pole);
-      const clothGeo = new T.PlaneGeometry(1.65, 7.2, 3, 8);
+      const clothGeo = new T.PlaneGeometry(1.65, 7.2, 2, 5);
       clothGeo.translate(0.9, -3.6, 0);
       const cloth = new T.Mesh(clothGeo, makeClothMaterial(tex, 0.20, 'edge'));
       cloth.position.set(hx, hy + 10.15, hz);
@@ -44230,42 +44233,52 @@ window.SoundData = {
   const sphLow = () => new THREE.SphereGeometry(1, 5, 2);   // モブの頭など（20三角形）
   const cyl = (r1, r2, h) => new THREE.CylinderGeometry(r1, r2, h, 5);
   const cylN = (r1, r2, h, n) => new THREE.CylinderGeometry(r1, r2, h, n);
+  const cylO = (r1, r2, h, n) => new THREE.CylinderGeometry(r1, r2, h, n, 1, true);   // 蓋なし（三角形半減）
   const box = () => new THREE.BoxGeometry(1, 1, 1);
   // モブ人物の色は Grab3D侍（CC0）の赤漆・紺・金具の色調を低ポリ版に移したもの
   const LACQUER = 0x8f1d22, INDIGO = 0x2e3a5c, GOLD = 0xc9a24a, PALE = 0xe8e0cc;
   const COAT = 0x6b4426, DARK = 0x2c1c10, BLANKET = 0xa01824, ARMOR = 0x46536b, SKIN = 0xd9a37e;
-  const extraBodyGeo = mergeParts([
-    [sph(), 0, 1.45, 0, 0.44, 0.50, 1.08, 0, 0, 0, [0x7a5230, 0x54381e]], // 胴
-    [sphLow(), 0, 1.52, 0.78, 0.40, 0.46, 0.52, 0, 0, 0, [0x82603a, 0x5c4024]], // 胸
-    [sphLow(), 0, 1.52, -0.80, 0.43, 0.48, 0.55, 0, 0, 0, [0x6e4a28, 0x4c3018]], // 尻
-    [cyl(0.20, 0.32, 1.05), 0, 1.98, 1.02, 1, 1, 1, 0.72, 0, 0, [0x7a5230, 0x5c3c20]], // 首
-    [sph(), 0, 2.38, 1.48, 0.21, 0.27, 0.52, 0.45, 0, 0, [0x75502e, 0x54381e]], // 頭
-    [sphLow(), 0, 2.22, 1.86, 0.15, 0.17, 0.28, 0.45, 0, 0, 0x54331c],    // 鼻先
-    [new THREE.ConeGeometry(0.07, 0.24, 4), 0.12, 2.68, 1.28, 1, 1, 1, -0.25, 0, -0.15, COAT],
-    [new THREE.ConeGeometry(0.07, 0.24, 4), -0.12, 2.68, 1.28, 1, 1, 1, -0.25, 0, 0.15, COAT],
-    [box(), 0, 2.12, 0.86, 0.10, 0.95, 0.34, 0.72, 0, 0, DARK],        // たてがみ
-    [cyl(0.05, 0.13, 1.05), 0, 1.38, -1.38, 1, 1, 1, -0.55, 0, 0, DARK], // 尾
-    [box(), 0, 1.86, -0.08, 0.98, 0.34, 1.05, 0, 0, 0, [0x8f2430, 0x5e1420]], // 馬衣
-    [box(), 0, 2.02, -0.02, 0.52, 0.16, 0.62, 0, 0, 0, 0x3a2818],      // 鞍
-    // 騎手（Grab3D侍の造形を低ポリに移す：大袖・草摺・兜の前立）
-    [cylN(0.10, 0.13, 0.62, 4), 0.50, 1.72, 0.18, 1, 1, 1, 0.5, 0, -0.45, [INDIGO, 0x232c44]], // 腿
-    [cylN(0.10, 0.13, 0.62, 4), -0.50, 1.72, 0.18, 1, 1, 1, 0.5, 0, 0.45, [INDIGO, 0x232c44]],
-    [cylN(0.07, 0.09, 0.66, 4), 0.58, 1.18, 0.02, 1, 1, 1, 0, 0, 0, [0x3a3644, 0x1e1c26]], // 脛当て
-    [cylN(0.07, 0.09, 0.66, 4), -0.58, 1.18, 0.02, 1, 1, 1, 0, 0, 0, [0x3a3644, 0x1e1c26]],
-    [cylN(0.30, 0.42, 0.34, 4), 0, 2.08, -0.05, 1.15, 1, 0.85, 0.10, Math.PI / 4, 0, [0x35405c, 0x232c44]], // 草摺
-    [cylN(0.26, 0.33, 0.72, 6), 0, 2.50, -0.05, 1, 1, 0.78, 0.12, 0, 0, [0x46536b, 0x2c3648]], // 胴（腹巻）
-    [box(), 0.38, 2.70, -0.02, 0.20, 0.32, 0.30, 0.10, 0, -0.22, [0x7e1a20, 0x4c0f14]], // 大袖
-    [box(), -0.38, 2.70, -0.02, 0.20, 0.32, 0.30, 0.10, 0, 0.22, [0x7e1a20, 0x4c0f14]],
-    [cylN(0.08, 0.10, 0.68, 4), 0.36, 2.44, 0.30, 1, 1, 1, 1.05, 0, -0.35, [INDIGO, 0x232c44]], // 腕
-    [cylN(0.08, 0.10, 0.68, 4), -0.36, 2.44, 0.30, 1, 1, 1, 1.05, 0, 0.35, [INDIGO, 0x232c44]],
-    [sphLow(), 0, 3.04, 0.02, 0.19, 0.22, 0.20, 0, 0, 0, [0xe2b08a, 0xc48a62]], // 頭
-    [cylN(0.17, 0.27, 0.20, 6), 0, 3.15, -0.02, 1, 1, 1.05, 0, 0, 0, [0x424c5e, 0x232a38]], // 兜（しころ付き）
-    [box(), 0, 3.40, 0.12, 0.04, 0.32, 0.22, -0.3, 0, 0, GOLD],         // 前立（金）
-  ]);
+  // 騎馬モブの形。low=true は後備え用に部品を減らした簡略版（敵を3倍にする予算確保）
+  function cavalryBodyGeo(low) {
+    const parts = [
+      [sph(), 0, 1.45, 0, 0.44, 0.50, 1.08, 0, 0, 0, [0x7a5230, 0x54381e]], // 胴
+      [cylO(0.20, 0.32, 1.05, 5), 0, 1.98, 1.02, 1, 1, 1, 0.72, 0, 0, [0x7a5230, 0x5c3c20]], // 首
+      low ? [box(), 0, 2.38, 1.48, 0.34, 0.42, 0.95, 0.45, 0, 0, [0x75502e, 0x54381e]]   // 頭（簡略）
+          : [sph(), 0, 2.38, 1.48, 0.21, 0.27, 0.52, 0.45, 0, 0, [0x75502e, 0x54381e]],
+      ...(low ? [] : [[box(), 0, 2.12, 0.86, 0.10, 0.95, 0.34, 0.72, 0, 0, DARK]]),   // たてがみ
+      [cylO(0.05, 0.13, 1.05, 4), 0, 1.38, -1.38, 1, 1, 1, -0.55, 0, 0, DARK], // 尾
+      [box(), 0, 1.86, -0.08, 0.98, 0.34, 1.05, 0, 0, 0, [0x8f2430, 0x5e1420]], // 馬衣
+      // 騎手（Grab3D侍の造形を低ポリに移す：大袖・草摺・兜の前立）
+      [cylO(0.10, 0.13, 0.95, 4), 0.52, 1.55, 0.12, 1, 1, 1, 0.35, 0, -0.42, [INDIGO, 0x232c44]], // 腿〜脛
+      [cylO(0.10, 0.13, 0.95, 4), -0.52, 1.55, 0.12, 1, 1, 1, 0.35, 0, 0.42, [INDIGO, 0x232c44]],
+      [cylO(0.30, 0.42, 0.34, 4), 0, 2.08, -0.05, 1.15, 1, 0.85, 0.10, Math.PI / 4, 0, [0x35405c, 0x232c44]], // 草摺
+      [cylO(0.26, 0.33, 0.72, 6), 0, 2.50, -0.05, 1, 1, 0.78, 0.12, 0, 0, [0x46536b, 0x2c3648]], // 胴（腹巻）
+      ...(low
+        ? [[box(), 0, 2.70, -0.02, 0.92, 0.32, 0.30, 0.10, 0, 0, [0x7e1a20, 0x4c0f14]]]   // 大袖（簡略・1枚）
+        : [[box(), 0.38, 2.70, -0.02, 0.20, 0.32, 0.30, 0.10, 0, -0.22, [0x7e1a20, 0x4c0f14]],
+           [box(), -0.38, 2.70, -0.02, 0.20, 0.32, 0.30, 0.10, 0, 0.22, [0x7e1a20, 0x4c0f14]]]),
+      [sphLow(), 0, 3.04, 0.02, 0.19, 0.22, 0.20, 0, 0, 0, [0xe2b08a, 0xc48a62]], // 頭
+      [cylO(0.17, 0.27, 0.20, 6), 0, 3.15, -0.02, 1, 1, 1.05, 0, 0, 0, [0x424c5e, 0x232a38]], // 兜（しころ付き）
+    ];
+    if (!low) parts.push(
+      [sphLow(), 0, 1.52, 0.78, 0.40, 0.46, 0.52, 0, 0, 0, [0x82603a, 0x5c4024]], // 胸
+      [sphLow(), 0, 1.52, -0.80, 0.43, 0.48, 0.55, 0, 0, 0, [0x6e4a28, 0x4c3018]], // 尻
+      [new THREE.ConeGeometry(0.07, 0.24, 4), 0.12, 2.68, 1.28, 1, 1, 1, -0.25, 0, -0.15, COAT],
+      [new THREE.ConeGeometry(0.07, 0.24, 4), -0.12, 2.68, 1.28, 1, 1, 1, -0.25, 0, 0.15, COAT],
+      [box(), 0, 2.02, -0.02, 0.52, 0.16, 0.62, 0, 0, 0, 0x3a2818],      // 鞍
+      [cylO(0.08, 0.10, 0.68, 4), 0.36, 2.44, 0.30, 1, 1, 1, 1.05, 0, -0.35, [INDIGO, 0x232c44]], // 腕
+      [cylO(0.08, 0.10, 0.68, 4), -0.36, 2.44, 0.30, 1, 1, 1, 1.05, 0, 0.35, [INDIGO, 0x232c44]],
+      [box(), 0, 3.40, 0.12, 0.04, 0.32, 0.22, -0.3, 0, 0, GOLD]);        // 前立（金）
+    return mergeParts(parts);
+  }
+  const extraBodyGeo = cavalryBodyGeo(false);
   const extraLegGeo = mergeParts([
-    [cylN(0.10, 0.075, 0.78, 4), 0, -0.38, 0, 1, 1, 1, 0, 0, 0, [COAT, 0x54381e]],
-    [cylN(0.065, 0.05, 0.66, 4), 0, -1.02, 0.05, 1, 1, 1, 0.10, 0, 0, [0x54331c, 0x38220f]],
+    [cylO(0.095, 0.05, 1.34, 4), 0, -0.67, 0.03, 1, 1, 1, 0.06, 0, 0, [COAT, 0x38220f]],
     [box(), 0, -1.36, 0.10, 0.13, 0.09, 0.24, 0, 0, 0, DARK],
+  ]);
+  // 敵騎馬の脚（簡略版：筒1本のみ）
+  const enemyLegGeo = mergeParts([
+    [cylO(0.09, 0.045, 1.38, 4), 0, -0.69, 0.04, 1, 1, 1, 0.06, 0, 0, [COAT, 0x38220f]],
   ]);
   const EXTRA_N = 56;
   // 簡略部隊の質感: 色から鎧・金属・布を見分けて光沢を変え、鎧には小札の段を付ける
@@ -44379,53 +44392,72 @@ window.SoundData = {
   // ---- 味方歩兵180人（騎馬60騎の3倍）：槍・弓・旗持ち・刀。鎌倉時代の部隊 ----
   // 歩兵の体: Grab3D侍の造形（大袖・草摺・腹巻）と色調を低ポリに移し、
   // 烏帽子・白衣の区別は残す。頂点カラーの縦グラデーションで陰影を焼き付ける
-  function infantryBodyGeo(armor, lace, cloth) {
+  function infantryBodyGeo(armor, lace, cloth, low, keepDetail) {
     const armorDark = new THREE.Color(armor).multiplyScalar(0.62).getHex();
     const clothDark = new THREE.Color(cloth).multiplyScalar(0.72).getHex();
-    return mergeParts([
-      [box(), 0.15, 0.40, 0.10, 0.16, 0.80, 0.19, 0.22, 0, 0, [cloth, 0x3a3644]],   // 脚（裾は脚絆）
-      [box(), -0.15, 0.40, -0.10, 0.16, 0.80, 0.19, -0.22, 0, 0, [cloth, 0x3a3644]],
-      [cylN(0.30, 0.40, 0.40, 4), 0, 0.90, 0, 1.05, 1, 0.72, 0, Math.PI / 4, 0, [armor, armorDark]], // 草摺
-      [cylN(0.27, 0.33, 0.62, 4), 0, 1.30, 0, 1.05, 1, 0.70, 0, Math.PI / 4, 0, [armor, armorDark]], // 胴（腹巻）
+    const parts = [
+      ...(low
+        ? [[box(), 0, 0.40, 0, 0.42, 0.80, 0.24, 0.10, 0, 0, [cloth, 0x3a3644]]]        // 脚（簡略・1枚）
+        : [[box(), 0.15, 0.40, 0.10, 0.16, 0.80, 0.19, 0.22, 0, 0, [cloth, 0x3a3644]],
+           [box(), -0.15, 0.40, -0.10, 0.16, 0.80, 0.19, -0.22, 0, 0, [cloth, 0x3a3644]]]),
+      [cylO(0.30, 0.40, 0.40, 4), 0, 0.90, 0, 1.05, 1, 0.72, 0, Math.PI / 4, 0, [armor, armorDark]], // 草摺
+      [cylO(0.27, 0.33, 0.62, 4), 0, 1.30, 0, 1.05, 1, 0.70, 0, Math.PI / 4, 0, [armor, armorDark]], // 胴（腹巻）
+      ...(low
+        ? [[box(), 0, 1.52, 0, 0.90, 0.32, 0.30, 0, 0, 0, [armor, armorDark]]]          // 大袖（簡略・1枚）
+        : [[box(), 0.37, 1.52, 0, 0.21, 0.32, 0.30, 0, 0, -0.18, [armor, armorDark]],
+           [box(), -0.37, 1.52, 0, 0.21, 0.32, 0.30, 0, 0, 0.18, [armor, armorDark]]]),
+      [sphLow(), 0, 1.76, 0.02, 0.16, 0.18, 0.16, 0, 0, 0, [0xe2b08a, 0xc48a62]], // 頭
+      [cylO(0.085, 0.14, 0.42, 4), 0, 2.02, -0.07, 1, 1, 1.1, 0.30, Math.PI / 4, 0, [0x2c2a33, 0x141318]], // 烏帽子
+    ];
+    if (!low || keepDetail) parts.push(
       [box(), 0, 1.04, 0, 0.56, 0.10, 0.38, 0, 0, 0, lace],                 // 帯
-      [box(), 0.37, 1.52, 0, 0.21, 0.32, 0.30, 0, 0, -0.18, [armor, armorDark]], // 大袖
-      [box(), -0.37, 1.52, 0, 0.21, 0.32, 0.30, 0, 0, 0.18, [armor, armorDark]],
       [box(), 0.36, 1.18, 0.22, 0.13, 0.55, 0.13, 0.7, 0, -0.2, [cloth, clothDark]], // 腕
       [box(), -0.36, 1.18, 0.22, 0.13, 0.55, 0.13, 0.7, 0, 0.2, [cloth, clothDark]],
-      [sphLow(), 0, 1.76, 0.02, 0.16, 0.18, 0.16, 0, 0, 0, [0xe2b08a, 0xc48a62]], // 頭
-      [cylN(0.085, 0.14, 0.42, 4), 0, 2.02, -0.07, 1, 1, 1.1, 0.30, Math.PI / 4, 0, [0x2c2a33, 0x141318]], // 烏帽子
-      [box(), 0, 2.02, 0.12, 0.04, 0.20, 0.14, -0.3, 0, 0, GOLD],           // 前立（金具）
-    ]);
+      [box(), 0, 2.02, 0.12, 0.04, 0.20, 0.14, -0.3, 0, 0, GOLD]);          // 前立（金具）
+    return mergeParts(parts);
   }
-  const spearGeo = mergeParts([
-    [cylN(0.025, 0.03, 3.6, 4), 0, 1.8, 0, 1, 1, 1, 0.35, 0, 0, [0x6e4e30, 0x42301a]], // 長槍の柄
-    [new THREE.ConeGeometry(0.05, 0.42, 4), 0, 3.72, 0.62, 1, 1, 1, 0.35, 0, 0, 0xc8ccd4], // 穂先
-  ]);
+  // 薙刀：長い柄＋反った刃（味方・敵の槍兵はこれを持つ）
+  const naginataParts = [
+    [cylO(0.020, 0.027, 2.35, 4), 0.30, 1.25, 0.45, 1, 1, 1, 0.35, 0, 0, [0x6e4a26, 0x3a2812]], // 柄
+    [cylO(0.045, 0.045, 0.03, 6), 0.30, 2.32, 0.84, 1, 1, 1, 0.35, 0, 0, [0x8a6a34, 0x54401c]], // 鍔
+    [cylO(0.030, 0.034, 0.10, 5), 0.30, 0.20, 0.07, 1, 1, 1, 0.35, 0, 0, [0x3c3c44, 0x1e1e24]], // 石突
+  ];
+  {
+    // 刃：少しずつ角度を増して反りを付ける（鋼の明るい面）
+    let bx = 0.30, by = 2.36, bz = 0.86;
+    for (let i = 0; i < 4; i++) {
+      const ang = 0.38 + i * 0.21;
+      const len = 0.19 - i * 0.015;
+      const wdt = 0.055 - i * 0.008;
+      naginataParts.push([box(), bx, by + Math.cos(ang) * len / 2, bz + Math.sin(ang) * len / 2,
+        0.012, len, wdt, ang, 0, 0, [0xd8e2ea, 0x8d9aa6]]);
+      by += Math.cos(ang) * len; bz += Math.sin(ang) * len;
+    }
+  }
+  const spearGeo = mergeParts(naginataParts);
   const bowGeo = mergeParts([
     [box(), 0, 1.55, 0.42, 0.045, 1.05, 0.045, 0.28, 0, 0, 0x4a3018],     // 弓（上半分）
     [box(), 0, 0.62, 0.42, 0.045, 1.05, 0.045, -0.28, 0, 0, 0x4a3018],    // 弓（下半分）
-    [box(), 0, 1.08, 0.30, 0.02, 1.85, 0.02, 0, 0, 0, 0xd8d2c0],          // 弦
   ]);
   const INF_N = 180;
-  const infBody = new THREE.InstancedMesh(infantryBodyGeo(0x46536b, 0xe8e0cc, 0xd8d0bc), extraMat, INF_N);
+  const infBody = new THREE.InstancedMesh(infantryBodyGeo(0x46536b, 0xe8e0cc, 0xd8d0bc, true, true), extraMat, INF_N);
   const infSpears = new THREE.InstancedMesh(spearGeo, extraMat, 90);
   const infBows = new THREE.InstancedMesh(bowGeo, extraMat, 60);
   // 旗は歩兵の4割（180人中72人）に持たせる。長い竿で頭上高く掲げる
   // 地面から旗の上端まで約5.4m（歩兵の身長の約3倍）。旗布は頭より上に位置する
   const INF_FLAG_N = 72;
   const infFlagPoleGeo = mergeParts([
-    [cylN(0.032, 0.045, 5.4, 4), 0, 2.7, 0, 1, 1, 1, 0, 0, 0, 0x2e2015],   // 長い竿
+    [cylO(0.032, 0.045, 5.4, 4), 0, 2.7, 0, 1, 1, 1, 0, 0, 0, 0x2e2015],   // 長い竿
     [box(), 0.46, 5.32, 0, 1.02, 0.045, 0.045, 0, 0, 0, 0x2e2015],         // 上部の横木
-    [new THREE.ConeGeometry(0.07, 0.18, 4), 0, 5.48, 0, 1, 1, 1, 0, 0, 0, 0x8a6a34], // 竿頭
   ]);
   const infFlagPoles = new THREE.InstancedMesh(infFlagPoleGeo, extraMat, INF_FLAG_N);
-  const infFlagClothGeo = new THREE.PlaneGeometry(0.9, 3.0, 2, 4);
+  const infFlagClothGeo = new THREE.PlaneGeometry(0.9, 3.0, 1, 3);
   infFlagClothGeo.translate(0.50, -1.5, 0);   // 上端5.3m・下端2.3m（烏帽子より上）
   // 絵柄は足利の意匠に統一：上部に丸に二つ引き、その下に太い黒帯、下半分は白無地
   const infFlags = new THREE.InstancedMesh(infFlagClothGeo,
     world.makeClothMaterial(world.noboriTexture('#f7f2e4', '#151515', '#151515', 'ashikaga'), 0.20, 'edge'), INF_FLAG_N);
   const infBlobs = new THREE.InstancedMesh(
-    new THREE.CircleGeometry(0.52, 7).rotateX(-Math.PI / 2),
+    new THREE.CircleGeometry(0.52, 5).rotateX(-Math.PI / 2),
     new THREE.MeshBasicMaterial({ map: world.blobTexture, transparent: true, opacity: 0.8, depthWrite: false }),
     INF_N);
   infBlobs.renderOrder = 1;
@@ -44444,8 +44476,13 @@ window.SoundData = {
     infBody.setColorAt(i, new THREE.Color(tint * hueShift[0], tint * hueShift[1], tint * hueShift[2]));
     // 旗持ちは兵科と兼ねて隊列全体に散らす（各段15人中6人＝72人、4割）
     const hasFlag = ((col + rank * 2) % 5) < 2;
+    const rnd = (n) => { const x = Math.sin(i * 127.1 + n * 311.7) * 43758.5453; return x - Math.floor(x); };
     infantry.push({
       type, hasFlag, slot: { lat: (col - 7) * 2.4, back: -44 - rank * 3.2 },
+      // 散開先（各自ランダムに広く）と最高速の個人差。歩兵の速さは馬の2/3まで
+      scatter: { lat: (rnd(1) - 0.5) * 100, back: -24 - rnd(2) * 100 },
+      maxSpeed: 9.26 * (0.88 + rnd(3) * 0.12),   // 馬50km/hの2/3＝約33km/h
+      wobble: rnd(4) * Math.PI * 2,
       x: 0, z: 0, heading: 0, speed: 0, phase: (i * 0.618) % 1,
       scale: 0.96 + ((i * 53) % 10) / 10 * 0.08,
       weaponIdx: type === 'spear' ? infantry.filter((p) => p.type === 'spear').length
@@ -44455,18 +44492,64 @@ window.SoundData = {
   }
   if (infBody.instanceColor) infBody.instanceColor.needsUpdate = true;
   function placeInfantry() {
-    for (const p of infantry) { p.x = p.slot.lat; p.z = p.slot.back; p.heading = 0; p.speed = 0; }
+    for (const p of infantry) {
+      p.x = p.slot.lat; p.z = p.slot.back; p.heading = 0; p.speed = 0;
+      p.alive = true; p.fall = 0; p.vx = 0; p.vz = 0;
+    }
+  }
+  // 味方歩兵が敵騎馬・敵歩兵に倒される
+  function knockInfantry(p, vx, vz) {
+    if (!p.alive) return;
+    p.alive = false; p.fall = 0.001; p.vx = vx; p.vz = vz;
   }
   placeInfantry();
+  let infDisperse = 0;   // 0=隊列 1=散開（殿が40〜50km/hで散らばる）
+  let infTime = 0;
   function updateInfantry(dt) {
+    infTime += dt;
     const lead = leader.state;
+    const kmh = Math.abs(lead.speed) * 3.6;
+    const wantDisperse = clamp01((kmh - 36) / 8);   // 36km/hから解け始め44km/hで完全散開
+    infDisperse += (wantDisperse - infDisperse) * ease(0.55, dt);
     const sin = Math.sin(formHeading), cos = Math.cos(formHeading);
     for (let i = 0; i < INF_N; i++) {
       const p = infantry[i];
-      const tx = lead.x + cos * p.slot.lat + sin * p.slot.back;
-      const tz = lead.z - sin * p.slot.lat + cos * p.slot.back;
-      let vx = (tx - p.x) * 0.9, vz = (tz - p.z) * 0.9;
-      const sp = Math.hypot(vx, vz), cap = 6.5;   // 歩兵は走ってもこの速さまで（騎馬に遅れる）
+      if (!p.alive) {   // 倒れた歩兵はその場に伏す（旗も倒れる）
+        p.fall = Math.min(1, p.fall + dt * 2.4);
+        p.x += p.vx * dt; p.z += p.vz * dt;
+        p.vx *= Math.exp(-3.2 * dt); p.vz *= Math.exp(-3.2 * dt);
+        p.speed = 0;
+        const gy = world.heightAt(p.x, p.z);
+        _q.setFromEuler(_e.set(-p.fall * p.fall * Math.PI / 2, p.heading, 0, 'YXZ'));
+        _m4.compose(_v.set(p.x, gy + Math.sin(p.fall * Math.PI) * 0.08, p.z), _q,
+          _s.set(p.scale, p.scale, p.scale));
+        infBody.setMatrixAt(i, _m4);
+        _q.setFromEuler(_e.set(0, p.heading, 0));
+        _m4.compose(_v.set(p.x, gy + 0.035, p.z), _q, _s.set(1, 1, 1.35));
+        infBlobs.setMatrixAt(i, _m4);
+        if (p.type === 'spear') infSpears.setMatrixAt(p.weaponIdx, _m4);
+        else if (p.type === 'bow') infBows.setMatrixAt(p.weaponIdx, _m4);
+        if (p.hasFlag) {
+          _q.setFromEuler(_e.set(-p.fall * 1.25, p.heading, 0, 'YXZ'));
+          _m4.compose(_v.set(p.x, gy + 0.1, p.z), _q, _s.set(1, 1, 1));
+          infFlagPoles.setMatrixAt(p.flagIdx, _m4);
+          _m4.compose(_v.set(p.x - Math.sin(p.heading) * p.fall * 4.6,
+            gy + 5.3 * (1 - p.fall) + 0.3, p.z - Math.cos(p.heading) * p.fall * 4.6), _q, _s.set(1, 1, 1));
+          infFlags.setMatrixAt(p.flagIdx, _m4);
+        }
+        continue;
+      }
+      const lat = p.slot.lat + (p.scatter.lat - p.slot.lat) * infDisperse;
+      const back = p.slot.back + (p.scatter.back - p.slot.back) * infDisperse;
+      const tx = lead.x + cos * lat + sin * back;
+      const tz = lead.z - sin * lat + cos * back;
+      const gain = 0.9 - 0.38 * infDisperse;   // 散開中は緩やかに各自の場所へ
+      let vx = (tx - p.x) * gain, vz = (tz - p.z) * gain;
+      if (infDisperse > 0.05) {   // 散開中は進路も少しふらつく
+        const wob = Math.sin(infTime * 0.9 + p.wobble) * 1.5 * infDisperse;
+        vx += cos * wob; vz += -sin * wob;
+      }
+      const sp = Math.hypot(vx, vz), cap = p.maxSpeed;   // 馬の2/3まで
       if (sp > cap) { vx *= cap / sp; vz *= cap / sp; }
       p.x += vx * dt; p.z += vz * dt;
       p.speed = Math.hypot(vx, vz);
@@ -44505,7 +44588,7 @@ window.SoundData = {
   // ---- 母衣武者：背中に大きな母衣（布の袋）を背負った騎馬6騎 ----
   // 屏風絵のように、背後いっぱいに丸く膨らみ、馬の尻まで覆う。疾走で張り、静止時は垂れる
   function horoiGeometry() {
-    const segU = 18, segV = 12;
+    const segU = 8, segV = 5;
     const pos = [], col = [], idx = [];
     for (let j = 0; j <= segV; j++) {
       const t = j / segV;                              // 0=裾、1=口（絞り）
@@ -44531,7 +44614,7 @@ window.SoundData = {
     }
     // 口の結び紐（首元へ伸びる細い筒）
     const cordBase = pos.length / 3;
-    const cord = new THREE.CylinderGeometry(0.035, 0.05, 0.85, 6);
+    const cord = new THREE.CylinderGeometry(0.035, 0.05, 0.85, 4, 1, true);
     cord.rotateX(1.15); cord.translate(0, 1.08, 0.52);
     const cp = cord.attributes.position, ci = cord.index;
     for (let i = 0; i < cp.count; i++) {
@@ -44581,113 +44664,71 @@ window.SoundData = {
     horoi.instanceMatrix.needsUpdate = true;
   }
 
-  // ---- 敵・北条軍の鉄砲隊300人：前方に6段×50人、赤旗を立てて多く見せる ----
-  const ENEMY_N = 300, ENEMY_Z = 175;
-  const enemyGeo = mergeParts([
-    [box(), 0.16, 0.42, 0.12, 0.17, 0.84, 0.20, 0.18, 0, 0, [0x3d4356, 0x232733]], // 脚
-    [box(), -0.16, 0.42, -0.12, 0.17, 0.84, 0.20, -0.18, 0, 0, [0x3d4356, 0x232733]],
-    [cylN(0.29, 0.39, 0.40, 4), 0, 0.92, 0, 1.05, 1, 0.70, 0, Math.PI / 4, 0, [0x424f6e, 0x28324a]], // 草摺
-    [cylN(0.26, 0.32, 0.62, 4), 0, 1.32, 0, 1.05, 1, 0.68, 0, Math.PI / 4, 0, [0x4a5878, 0x2e3850]], // 胴
-    [box(), 0.36, 1.54, 0, 0.20, 0.30, 0.29, 0, 0, -0.18, [0x7e1a20, 0x4c0f14]], // 大袖（赤漆）
-    [box(), -0.36, 1.54, 0, 0.20, 0.30, 0.29, 0, 0, 0.18, [0x7e1a20, 0x4c0f14]],
-    [box(), 0, 1.06, 0, 0.54, 0.10, 0.36, 0, 0, 0, 0x8a2f28],              // 帯
-    [sphLow(), 0, 1.80, 0.02, 0.145, 0.17, 0.145, 0, 0, 0, [0xe2b08a, 0xc48a62]], // 頭
-    [new THREE.ConeGeometry(0.37, 0.21, 6), 0, 1.98, 0.02, 1, 1, 1, 0, 0, 0, [0x8a6f42, 0x54401f]], // 陣笠
-    [box(), -0.34, 1.34, 0.30, 0.13, 0.13, 0.66, 0, 0, 0.15, [0x4a5878, 0x2e3850]], // 腕
-    [box(), 0.34, 1.24, 0.16, 0.13, 0.13, 0.56, 0, 0, -0.2, [0x4a5878, 0x2e3850]],
-    [box(), 0.18, 1.40, 0.58, 0.07, 0.11, 1.20, -0.05, 0, 0, [0x5c3d20, 0x38240f]], // 鉄砲の台木
-    [box(), 0.18, 1.48, 0.66, 0.045, 0.045, 1.30, -0.05, 0, 0, 0x2a2a33], // 銃身
+  // ---- 敵・北条軍：味方部隊の完全コピーを3備え（鶴翼の陣）。総数720 ----
+  // 各備え＝騎馬60（ピラミッド隊形4・8・12・16・20、母衣6騎、赤い指物）
+  // ＋歩兵180（槍90・弓60・旗持ち18・刀12、旗持ち72人）で、味方と兵科・武器まで同構成。
+  // 鉄砲隊はなし。中備が前衛、左翼・右翼が少し後ろに控える。
+  // 殿が進み出すと敵騎馬隊も突撃してきて、中央でぶつかる（互いに突撃）。
+  const ENEMY_Z = 140;   // 敵前衛のおおよその位置（鬨の声の距離判定用）
+  const ENEMY_DIVS = [
+    { name: '中備', cx: 0, cz: 158, delay: 0 },
+    { name: '左翼', cx: -84, cz: 198, delay: 2.6 },
+    { name: '右翼', cx: 84, cz: 198, delay: 2.6 },
+  ];
+  const ENEMY_TOTAL = 720;
+  // 敵の描画部品（前衛は通常形状、両翼は簡略形状で予算を守る）
+  const eCavFull = new THREE.InstancedMesh(cavalryBodyGeo(true), extraMat, 60);
+  const eCavLow = new THREE.InstancedMesh(cavalryBodyGeo(true), extraMat, 120);
+  const eCavLegs = new THREE.InstancedMesh(enemyLegGeo, extraMat, 180 * 4);
+  const eInfFull = new THREE.InstancedMesh(infantryBodyGeo(0x6e1f28, 0xe8e0cc, 0x333d55, true), extraMat, 180);
+  const eInfLow = new THREE.InstancedMesh(infantryBodyGeo(0x6e1f28, 0xe8e0cc, 0x333d55, true), extraMat, 360);
+  const eSpears = new THREE.InstancedMesh(spearGeo, extraMat, 270);
+  const eBows = new THREE.InstancedMesh(bowGeo, extraMat, 180);
+  const eFlagPoles = new THREE.InstancedMesh(infFlagPoleGeo, extraMat, 216);
+  const hojoFlagTex = world.noboriTexture('#a31621', '#f5efe0', '#f5efe0', 'hojo');
+  const eFlagCloths = new THREE.InstancedMesh(infFlagClothGeo,
+    world.makeClothMaterial(hojoFlagTex, 0.20, 'edge'), 216);
+  const eHoroi = new THREE.InstancedMesh(horoiGeometry(), horoiMat, 18);
+  const eSashiPoleGeo = mergeParts([
+    [cylO(0.025, 0.03, 2.5, 4), 0, 0, 0, 1, 1, 1, 0, 0, 0, 0x2e2015],
   ]);
-  const enemyMesh = new THREE.InstancedMesh(enemyGeo, extraMat, ENEMY_N);
-  enemyMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  enemyMesh.frustumCulled = false;
-  scene.add(enemyMesh);
-  // 敵の兵科：鉄砲隊の前に槍兵60、両翼に弓兵40、後ろに旗持ち12（静止隊列）
-  {
-    const eBody = new THREE.InstancedMesh(infantryBodyGeo(0x6e1f28, 0xe8e0cc, 0x333d55), extraMat, 112);
-    const eSpears = new THREE.InstancedMesh(spearGeo, extraMat, 60);
-    const eBows = new THREE.InstancedMesh(bowGeo, extraMat, 40);
-    const eFlagPoles = new THREE.InstancedMesh(
-      new THREE.CylinderGeometry(0.035, 0.045, 5.6, 5),
-      new THREE.MeshStandardMaterial({ color: 0x2e2015, roughness: 0.9 }), 12);
-    const eFlags = new THREE.InstancedMesh(infFlagClothGeo,
-      world.makeClothMaterial(world.noboriTexture('#a31621', '#f5efe0', '#f5efe0', 'hojo'), 0.20, 'edge'), 12);
-    let bi = 0, si = 0, wi = 0, fi = 0;
-    const put = (x, z, type) => {
-      const gy = world.heightAt(x, z);
-      _q.setFromEuler(_e.set(0, Math.PI, 0));
-      _m4.compose(_v.set(x, gy, z), _q, _s.set(1, 1, 1));
-      const tint = 0.82 + ((bi * 37) % 10) / 10 * 0.34;
-      const hueShift = [[1.06, 0.95, 0.88], [0.94, 0.95, 1.05], [1.0, 0.93, 0.85]][bi % 3];
-      eBody.setColorAt(bi, new THREE.Color(tint * hueShift[0], tint * hueShift[1], tint * hueShift[2]));
-      eBody.setMatrixAt(bi++, _m4);
-      if (type === 'spear') eSpears.setMatrixAt(si++, _m4);
-      else if (type === 'bow') eBows.setMatrixAt(wi++, _m4);
-      else {
-        _m4.compose(_v.set(x, gy + 2.8, z), _q, _s.set(1, 1, 1));
-        eFlagPoles.setMatrixAt(fi, _m4);
-        _m4.compose(_v.set(x, gy + 5.5, z), _q, _s.set(1, 1, 1));
-        eFlags.setMatrixAt(fi++, _m4);
-      }
-    };
-    for (let r = 0; r < 2; r++) for (let c = 0; c < 30; c++)
-      put((c - 14.5) * 2.3 + r * 1.1, ENEMY_Z - 9 + r * 3.2, 'spear');
-    for (let r = 0; r < 2; r++) for (let c = 0; c < 10; c++) {
-      put(-58 - c * 2.2, ENEMY_Z + 2 + r * 3.2, 'bow');
-      put(58 + c * 2.2, ENEMY_Z + 2 + r * 3.2, 'bow');
-    }
-    for (let c = 0; c < 12; c++) put((c - 5.5) * 6.5, ENEMY_Z + 20.5, 'flag');
-    if (eBody.instanceColor) eBody.instanceColor.needsUpdate = true;
-    for (const m of [eBody, eSpears, eBows, eFlagPoles, eFlags]) {
-      m.frustumCulled = false;
-      scene.add(m);
-    }
+  const eSashiPoles = new THREE.InstancedMesh(eSashiPoleGeo, extraMat, 180);
+  const eSashiClothGeo = new THREE.PlaneGeometry(0.44, 1.32, 1, 2);
+  eSashiClothGeo.translate(0.25, -0.66, 0);
+  const eSashiCloths = new THREE.InstancedMesh(eSashiClothGeo,
+    world.makeClothMaterial(hojoFlagTex, 0.16, 'edge'), 180);
+  const enemyBlobs = new THREE.InstancedMesh(
+    new THREE.CircleGeometry(0.55, 4).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ map: world.blobTexture, transparent: true, opacity: 0.8, depthWrite: false }),
+    720);   // 騎馬180＋歩兵540
+  enemyBlobs.renderOrder = 1;
+  const enemyMeshes = [eCavFull, eCavLow, eCavLegs, eInfFull, eInfLow,
+    eSpears, eBows, eFlagPoles, eFlagCloths, eHoroi, eSashiPoles, eSashiCloths, enemyBlobs];
+  for (const m of enemyMeshes) {
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    m.frustumCulled = false;
+    scene.add(m);
   }
-  const enemies = [];
-  for (let i = 0; i < ENEMY_N; i++) {
-    const rank = Math.floor(i / 50), colIdx = i % 50;
-    const jitter = ((i * 73) % 17) / 17 - 0.5;
-    const tint = 0.80 + ((i * 41) % 10) / 10 * 0.40;
-    const hueShift = [[1.07, 0.95, 0.88], [0.93, 0.95, 1.06], [1.0, 0.93, 0.85], [0.95, 1.0, 0.95]][i % 4];
-    enemyMesh.setColorAt(i, new THREE.Color(tint * hueShift[0], tint * hueShift[1], tint * hueShift[2]));
-    enemies.push({
-      x: (colIdx - 24.5) * 2.05 + (rank % 2) * 1.02 + jitter * 0.7,
-      z: ENEMY_Z + rank * 3.4 + jitter * 0.9,
-      heading: Math.PI + jitter * 0.10,          // 殿の方を向く
-      rank, alive: true, fall: 0, vx: 0, vz: 0, vy: 0, airY: 0, spin: 0, fallSpeed: 2.6,
-      phase: (i * 0.381966) % 1,
-      scale: 0.96 + ((i * 29) % 10) / 10 * 0.09,
-    });
-  }
-  if (enemyMesh.instanceColor) enemyMesh.instanceColor.needsUpdate = true;
-  // 敵の軍旗（北条・赤旗）：地面には刺さず、本陣の天幕（陣幕）にのみ立てる
-  const flagTex = world.noboriTexture('#a31621', '#f5efe0', '#f5efe0', 'hojo');
-  const FLAG_N = 13;
+  // 敵本陣：陣幕と大将旗・幟（地面には刺さず天幕にのみ）
+  const HONJIN_Z = 252;
   const flagPoles = new THREE.InstancedMesh(
-    new THREE.CylinderGeometry(0.04, 0.055, 6.8, 6),
-    new THREE.MeshStandardMaterial({ color: 0x2e2015, roughness: 0.9 }), FLAG_N + 1);
-  const flagClothGeo = new THREE.PlaneGeometry(1.3, 4.4, 2, 4);
+    new THREE.CylinderGeometry(0.04, 0.055, 6.8, 5),
+    new THREE.MeshStandardMaterial({ color: 0x2e2015, roughness: 0.9 }), 14);
+  const flagClothGeo = new THREE.PlaneGeometry(1.3, 4.4, 1, 4);
   flagClothGeo.translate(0.72, -2.2, 0);
   const flagCloths = new THREE.InstancedMesh(
-    flagClothGeo, world.makeClothMaterial(flagTex, 0.22, 'edge'), FLAG_N);
-  // 大将旗：敵陣の真ん中に一際大きく、深い赤地に白の三つ鱗
+    flagClothGeo, world.makeClothMaterial(hojoFlagTex, 0.22, 'edge'), 13);
   const bigFlag = new THREE.Mesh(
-    (() => { const g = new THREE.PlaneGeometry(2.4, 7.6, 3, 6); g.translate(1.32, -3.8, 0); return g; })(),
+    (() => { const g = new THREE.PlaneGeometry(2.4, 7.6, 2, 5); g.translate(1.32, -3.8, 0); return g; })(),
     world.makeClothMaterial(world.noboriTexture('#8f121d', '#f7f1de', '#f7f1de', 'hojo'), 0.30, 'edge'));
-  const enemyBlobs = new THREE.InstancedMesh(
-    new THREE.CircleGeometry(0.55, 7).rotateX(-Math.PI / 2),
-    new THREE.MeshBasicMaterial({ map: world.blobTexture, transparent: true, opacity: 0.8, depthWrite: false }),
-    ENEMY_N);
-  // 敵の陣幕：大将旗の後ろに張る
   const enemyCurtain = new THREE.Mesh(
-    new THREE.PlaneGeometry(104, 2.7, 16, 2),
+    new THREE.PlaneGeometry(150, 2.7, 12, 2),
     world.makeClothMaterial(world.curtainTexture('#9c1420', '#f5efe0', '#5e0b12', 6, 'hojo'), 0.10, 'hang'));
-  enemyCurtain.position.set(0, world.heightAt(0, ENEMY_Z + 31) + 1.55, ENEMY_Z + 31);
+  enemyCurtain.position.set(0, world.heightAt(0, HONJIN_Z) + 1.55, HONJIN_Z);
   enemyCurtain.rotation.y = Math.PI;
-  for (const m of [flagPoles, flagCloths, enemyBlobs, bigFlag, enemyCurtain]) { m.frustumCulled = false; scene.add(m); }
-  enemyBlobs.renderOrder = 1;
-  for (let i = 0; i < FLAG_N; i++) {
-    const fx = -48 + i * 8, fz = ENEMY_Z + 31.4;   // 陣幕（ENEMY_Z+31）に沿って
+  for (const m of [flagPoles, flagCloths, bigFlag, enemyCurtain]) { m.frustumCulled = false; scene.add(m); }
+  for (let i = 0; i < 13; i++) {
+    const fx = -72 + i * 12, fz = HONJIN_Z + 0.4;
     const fy = world.heightAt(fx, fz);
     _q.setFromEuler(_e.set(0, Math.PI + 0.14, 0));
     _m4.compose(_v.set(fx, fy + 3.4, fz), _q, _s.set(1, 1, 1));
@@ -44695,51 +44736,317 @@ window.SoundData = {
     _m4.compose(_v.set(fx, fy + 6.55, fz), _q, _s.set(1, 1, 1));
     flagCloths.setMatrixAt(i, _m4);
   }
-  { // 大将旗の竿と布
-    const bx = 0, bz = ENEMY_Z + 31.4, by = world.heightAt(bx, bz);   // 大将旗も本陣の天幕に
+  {
+    const by = world.heightAt(0, HONJIN_Z + 0.4);
     _q.setFromEuler(_e.set(0, Math.PI + 0.14, 0));
-    _m4.compose(_v.set(bx, by + 5.6, bz), _q, _s.set(1.7, 1.65, 1.7));
-    flagPoles.setMatrixAt(FLAG_N, _m4);
-    bigFlag.position.set(bx, by + 11.0, bz);
+    _m4.compose(_v.set(0, by + 5.6, HONJIN_Z + 0.4), _q, _s.set(1.7, 1.65, 1.7));
+    flagPoles.setMatrixAt(13, _m4);
+    bigFlag.position.set(0, by + 11.0, HONJIN_Z + 0.4);
     bigFlag.rotation.y = Math.PI + 0.14;
   }
+
+  // 敵の編成を組み立てる
+  const enemies = [];
+  const eCounters = { cavFull: 0, cavLow: 0, infFull: 0, infLow: 0,
+    spear: 0, bow: 0, flag: 0, horoi: 0, sashi: 0, blob: 0 };
+  const E_HOROI_COLORS = [0xa81c26, 0xf0e6d2, 0x2e3a5c, 0xa81c26, 0xb3242e, 0xf0e6d2];
+  function addEnemy(div, type, role, x, z, slotLat) {
+    const i = enemies.length;
+    const jitter = ((i * 73) % 17) / 17 - 0.5;
+    const en = {
+      div, type, role, slotLat,
+      x: x + jitter * 0.5, z: z + jitter * 0.6,
+      heading: Math.PI + jitter * 0.06, speed: 0,
+      alive: true, fall: 0, vx: 0, vz: 0, vy: 0, airY: 0, spin: 0, fallSpeed: 2.6,
+      phase: (i * 0.381966) % 1, dip: 0, contactCool: 0, meleeT: 0, passT: 0,
+      scale: 0.96 + ((i * 29) % 10) / 10 * 0.09,
+      rank: 0, weaponIdx: -1, flagIdx: -1, horoiIdx: -1, sashiIdx: -1,
+      scatterLat: ((((i * 37) % 101) / 101) - 0.5) * 85,
+      scatterBack: -(((i * 53) % 101) / 101) * 70,
+      maxSpeed: 8.4 * (0.88 + ((i * 17) % 10) / 10 * 0.12),   // 敵騎馬の2/3
+    };
+    en.homeX = en.x; en.homeZ = en.z; en.homeHeading = en.heading;
+    const tint = 0.82 + ((i * 41) % 10) / 10 * 0.36;
+    const col = new THREE.Color(tint * 1.10, tint * 0.86, tint * 0.84);   // 赤みで北条らしく
+    if (type === 'cav') {
+      en.mesh = div === 0 ? eCavFull : eCavLow;
+      en.meshIdx = div === 0 ? eCounters.cavFull++ : eCounters.cavLow++;
+      en.sashiIdx = eCounters.sashi++;
+    } else if (type === 'inf') {
+      en.mesh = div === 0 ? eInfFull : eInfLow;
+      en.meshIdx = div === 0 ? eCounters.infFull++ : eCounters.infLow++;
+      if (role === 'spear') en.weaponIdx = eCounters.spear++;
+      else if (role === 'bow') en.weaponIdx = eCounters.bow++;
+    }
+    en.mesh.setColorAt(en.meshIdx, col);
+    en.blobIdx = eCounters.blob++;
+    enemies.push(en);
+    return en;
+  }
+  ENEMY_DIVS.forEach((div, di) => {
+    // 騎馬60：味方と同じピラミッド（前列4→後列20）、殿の方を向く
+    let cavIdx = 0;
+    FORMATION.forEach((row, r) => {
+      for (let c = 0; c < row.count; c++) {
+        const lat = (c - (row.count - 1) / 2) * 4.2;
+        const en = addEnemy(di, 'cav', 'cav', div.cx + lat, div.cz - 18 + r * 6.5, lat);
+        if (HOROI_HOSTS.includes(cavIdx)) {
+          en.horoiIdx = eCounters.horoi++;
+          eHoroi.setColorAt(en.horoiIdx, new THREE.Color(E_HOROI_COLORS[cavIdx % 6]));
+        }
+        cavIdx++;
+      }
+    });
+    // 歩兵180：騎馬の後ろに12段×15。槍90・弓60・刀30、旗は4割（72人）
+    for (let i = 0; i < 180; i++) {
+      const rank = Math.floor(i / 15), col = i % 15;
+      const role = rank < 5 ? 'spear' : rank < 9 ? 'bow' : rank === 9 ? 'flag'
+        : rank === 10 ? 'spear' : (col < 12 ? 'sword' : 'flag');
+      const lat = (col - 7) * 2.4;
+      const en = addEnemy(di, 'inf', role, div.cx + lat, div.cz + 22 + rank * 3.2, lat);
+      if (((col + rank * 2) % 5) < 2) en.flagIdx = eCounters.flag++;
+    }
+  });
+  for (const m of enemyMeshes) if (m.instanceColor) m.instanceColor.needsUpdate = true;
+
+  // 敵の突撃：殿が進み出すと、騎馬隊がこちらへ突っ込んでくる
+  const enemyCharge = { started: false, t: 0 };
   let enemyTime = 0;
+  function startEnemyCharge() {
+    if (enemyCharge.started) return;
+    enemyCharge.started = true;
+    enemyCharge.t = 0;
+    if (window.GameSound) GameSound.battleCry();
+  }
   function updateEnemies(dt) {
     enemyTime += dt;
-    enemies.forEach((en, i) => {
-      if (!en.alive && (en.fall < 1 || en.airY > 0 || en.vy !== 0)) {
-        // 吹き飛びの物理感：速い当たりほど浮き上がって回り、地面で滑って止まる
-        en.fall = Math.min(1, en.fall + dt * en.fallSpeed);
-        en.x += en.vx * dt; en.z += en.vz * dt;
-        const drag = en.airY > 0 ? 0.35 : 3.4;          // 空中は抵抗少なく、接地後は強く減速
-        en.vx *= Math.exp(-drag * dt); en.vz *= Math.exp(-drag * dt);
-        if (en.vy !== 0 || en.airY > 0) {
-          en.airY += en.vy * dt;
-          en.vy -= 9.8 * dt;
-          if (en.airY <= 0) {
-            en.airY = 0;
-            if (en.vy < -1.6) {                          // 着地の土煙
-              const ly = world.heightAt(en.x, en.z);
-              for (let k = 0; k < 3; k++) spawnSmoke(en.x, ly + 0.3, en.z,
-                (Math.random() - 0.5) * 2.4, 0.8 + Math.random(), (Math.random() - 0.5) * 2.4, 0.8);
+    const lead = leader.state;
+    if (!enemyCharge.started &&
+        ((Math.abs(lead.speed) > 4 && lead.z > 5) || lead.z > 50)) startEnemyCharge();
+    if (enemyCharge.started) enemyCharge.t += dt;
+    let enemyCavSpeedNow = 0;
+    for (const en of enemies) if (en.type === 'cav' && en.alive)
+      enemyCavSpeedNow = Math.max(enemyCavSpeedNow, en.speed);
+
+    let friendlyInfCenter = null;
+    {
+      let sx = 0, sz = 0, sn = 0;
+      for (const p of infantry) if (p.alive) { sx += p.x; sz += p.z; sn++; }
+      if (sn) friendlyInfCenter = { x: sx / sn, z: sz / sn };
+    }
+    // 味方の位置を格子に入れる（敵騎馬・敵歩兵との接触判定用）
+    const grid = new Map();
+    const cell = 5;
+    const putGrid = (u) => {
+      const k = Math.floor(u.x / cell) + ',' + Math.floor(u.z / cell);
+      if (!grid.has(k)) grid.set(k, []);
+      grid.get(k).push(u);
+    };
+    for (const ex of extras) if (ex.visible) putGrid({ x: ex.x, z: ex.z, kind: 'extra', ref: ex });
+    for (const p of infantry) if (p.alive) putGrid({ x: p.x, z: p.z, kind: 'inf', ref: p });
+    const nearFriendly = (x, z) => {
+      const out = [];
+      const cx = Math.floor(x / cell), cz = Math.floor(z / cell);
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+        const list = grid.get((cx + a) + ',' + (cz + b));
+        if (list) out.push(...list);
+      }
+      return out;
+    };
+
+    for (const en of enemies) {
+      en.contactCool = Math.max(0, en.contactCool - dt);
+      en.dip *= Math.exp(-5.5 * dt);
+      if (!en.alive) {
+        if (en.fall < 1 || en.airY > 0 || en.vy !== 0) {
+          en.fall = Math.min(1, en.fall + dt * en.fallSpeed);
+          en.x += en.vx * dt; en.z += en.vz * dt;
+          const drag = en.airY > 0 ? 0.35 : 3.4;
+          en.vx *= Math.exp(-drag * dt); en.vz *= Math.exp(-drag * dt);
+          if (en.vy !== 0 || en.airY > 0) {
+            en.airY += en.vy * dt;
+            en.vy -= 9.8 * dt;
+            if (en.airY <= 0) {
+              en.airY = 0;
+              if (en.vy < -1.6) {
+                const ly = world.heightAt(en.x, en.z);
+                for (let k = 0; k < 3; k++) spawnSmoke(en.x, ly + 0.3, en.z,
+                  (Math.random() - 0.5) * 2.4, 0.8 + Math.random(), (Math.random() - 0.5) * 2.4, 0.8);
+              }
+              en.vy = 0;
             }
-            en.vy = 0;
           }
         }
+      } else if (enemyCharge.started && enemyCharge.t > ENEMY_DIVS[en.div].delay) {
+        // --- 突撃・前進 ---
+        const dxL = lead.x - en.x, dzL = lead.z - en.z;
+        const distL = Math.hypot(dxL, dzL);
+        if (en.type === 'cav') {
+          // 殿の位置＋自分の横ずれを狙って疾走。通り過ぎたら旋回して再び向かう
+          en.passT = Math.max(0, en.passT - dt);
+          const depth = en.div === 0 ? 0 : -82;   // 両翼の騎馬は味方歩兵の塊へ突っ込む
+          const tx = lead.x + clamp(en.slotLat * 0.55, -24, 24)
+            + Math.sin(lead.heading) * (en.passT > 0 ? 34 : depth);
+          const tz = lead.z + Math.cos(lead.heading) * (en.passT > 0 ? 34 : depth);
+          const want = Math.atan2(tx - en.x, tz - en.z);
+          const turn = clamp(wrapAngle(want - en.heading), -0.55 * dt, 0.55 * dt);
+          en.heading += turn;
+          const top = en.div === 0 ? 12.6 : 11.6;
+          en.speed = Math.min(top, en.speed + 3.4 * dt);
+          if (distL < 7 && en.passT <= 0) en.passT = 2.6;   // 殿を掠めて駆け抜ける
+          en.x += Math.sin(en.heading) * en.speed * dt;
+          en.z += Math.cos(en.heading) * en.speed * dt;
+          en.phase = (en.phase + dt * (0.55 + en.speed * 0.16)) % 1;
+          // 味方との接触：歩兵を蹴散らし、騎馬とはぶつかって減速・落馬もある
+          if (en.speed > 3 && en.contactCool <= 0) {
+            for (const f of nearFriendly(en.x, en.z)) {
+              const ddx = f.x - en.x, ddz = f.z - en.z;
+              const d2 = ddx * ddx + ddz * ddz;
+              if (f.kind === 'inf' && d2 < 3.6) {
+                knockInfantry(f.ref,
+                  Math.sin(en.heading) * en.speed * 0.7, Math.cos(en.heading) * en.speed * 0.7);
+                en.speed *= 0.84; en.dip = Math.min(1, en.dip + 0.5);
+                en.contactCool = 0.14;
+                const gy = world.heightAt(en.x, en.z);
+                for (let k = 0; k < 3; k++) spawnSmoke(en.x, gy + 0.35, en.z,
+                  (Math.random() - 0.5) * 2, 1 + Math.random(), (Math.random() - 0.5) * 2, 0.8);
+                break;
+              }
+              if (f.kind === 'extra' && d2 < 5.3) {
+                f.ref.dip = Math.min(1, (f.ref.dip || 0) + 0.65);
+                en.dip = Math.min(1, en.dip + 0.65);
+                en.speed *= 0.68;
+                en.contactCool = 0.3;
+                shake = Math.max(shake, 0.06);
+                if (f.ref.speed > 8 && Math.random() < 0.22) {
+                  knockEnemy(en, Math.sin(en.heading) * 3, Math.cos(en.heading) * 3, 'body', false);
+                }
+                break;
+              }
+            }
+          }
+        } else if (en.type === 'inf') {
+          // 歩兵は走って前進し、味方歩兵とぶつかれば白兵戦になる
+          let fighting = false;
+          if (distL < 190) {
+            for (const f of nearFriendly(en.x, en.z)) {
+              if (f.kind !== 'inf') continue;
+              const ddx = f.x - en.x, ddz = f.z - en.z;
+              if (ddx * ddx + ddz * ddz < 3.2) {
+                fighting = true;
+                en.heading = Math.atan2(ddx, ddz);
+                en.meleeT += dt;
+                if (en.meleeT > 1.1) {
+                  en.meleeT = 0;
+                  const r = Math.random();
+                  if (r < 0.34) knockInfantry(f.ref, Math.sin(en.heading) * 2.4, Math.cos(en.heading) * 2.4);
+                  else if (r < 0.62) knockEnemy(en, -Math.sin(en.heading) * 2.2, -Math.cos(en.heading) * 2.2, 'sword', false);
+                }
+                break;
+              }
+            }
+          }
+          if (!fighting) {
+            // 騎馬が疾走するほど歩兵は隊列を解いて広く散開する（味方と同様）
+            const disp = clamp01((enemyCavSpeedNow - 8) / 3.5);
+            const latOff = clamp(en.slotLat * (0.9 + 1.7 * disp), -20 - 38 * disp, 20 + 38 * disp)
+              + en.scatterLat * disp;
+            let tx = lead.x + latOff;
+            let tz = lead.z - Math.cos(lead.heading) * 6 + en.scatterBack * disp;
+            if (distL > 85 && friendlyInfCenter) {
+              tx = friendlyInfCenter.x + latOff;
+              tz = friendlyInfCenter.z + en.scatterBack * disp;
+            }
+            const want = Math.atan2(tx - en.x, tz - en.z);
+            en.heading += clamp(wrapAngle(want - en.heading), -1.6 * dt, 1.6 * dt);
+            const top = distL > 26 ? en.maxSpeed : 5.2;   // 馬の2/3まで
+            en.speed = Math.min(top, en.speed + 2.2 * dt);
+            if (distL < 3.2) en.speed = 0;   // 殿の周りで止まって囲む
+            en.x += Math.sin(en.heading) * en.speed * dt;
+            en.z += Math.cos(en.heading) * en.speed * dt;
+          } else en.speed = 0;
+          en.phase = (en.phase + dt * (0.7 + en.speed * 0.55)) % 1;
+        }
+      } else {
+        en.speed = 0;
       }
+
+      // --- 配置（体・武器・旗・指物・母衣・脚・影）---
       const gy = world.heightAt(en.x, en.z);
-      const sway = en.alive ? Math.sin(enemyTime * 1.4 + en.phase * Math.PI * 2) * 0.022 : 0;
-      const fallRot = -en.fall * en.fall * Math.PI / 2;   // 後ろへ倒れる
-      _q.setFromEuler(_e.set(fallRot, en.heading, sway + en.spin * en.fall, 'YXZ'));
-      _m4.compose(_v.set(en.x, gy + en.airY + Math.sin(en.fall * Math.PI) * 0.10, en.z), _q,
+      const sway = en.alive && en.speed < 0.5
+        ? Math.sin(enemyTime * 1.4 + en.phase * Math.PI * 2) * 0.022 : 0;
+      const gal = en.type === 'cav' ? clamp01((en.speed - 5) / 7) : 0;
+      const run = en.type !== 'cav' ? clamp01(Math.abs(en.speed) / 5) : 0;
+      const bob = en.alive
+        ? Math.sin(en.phase * Math.PI * 2) * 0.09 * gal
+          + Math.abs(Math.sin(en.phase * Math.PI * 2)) * 0.07 * run - en.dip * 0.11
+        : Math.sin(en.fall * Math.PI) * 0.10;
+      const pitch = en.alive
+        ? Math.sin(en.phase * Math.PI * 2 + 0.7) * 0.055 * gal + 0.10 * run + en.dip * 0.07
+        : -en.fall * en.fall * Math.PI / 2;
+      _q.setFromEuler(_e.set(pitch, en.heading, sway + en.spin * en.fall, 'YXZ'));
+      _m4.compose(_v.set(en.x, gy + en.airY + bob, en.z), _q,
         _s.set(en.scale, en.scale, en.scale));
-      enemyMesh.setMatrixAt(i, _m4);
+      en.mesh.setMatrixAt(en.meshIdx, _m4);
       _q.setFromEuler(_e.set(0, en.heading, 0));
-      _m4.compose(_v.set(en.x, gy + 0.04, en.z), _q, _s.set(1, 1, 1.5));
-      enemyBlobs.setMatrixAt(i, _m4);
-    });
-    enemyMesh.instanceMatrix.needsUpdate = true;
-    enemyBlobs.instanceMatrix.needsUpdate = true;
+      _m4.compose(_v.set(en.x, gy + 0.04, en.z), _q,
+        _s.set(en.type === 'cav' ? 1.5 : 1, 1, en.type === 'cav' ? 2.4 : 1.5));
+      if (en.blobIdx >= 0) enemyBlobs.setMatrixAt(en.blobIdx, _m4);
+      if (en.weaponIdx >= 0) {
+        _q.setFromEuler(_e.set(en.alive ? 0 : -en.fall * 1.3, en.heading, 0, 'YXZ'));
+        _m4.compose(_v.set(en.x, gy + bob, en.z), _q, _s.set(1, 1, 1));
+        (en.role === 'spear' ? eSpears : eBows).setMatrixAt(en.weaponIdx, _m4);
+      }
+      if (en.flagIdx >= 0) {
+        const fx = en.x + Math.cos(en.heading) * 0.34;
+        const fz = en.z - Math.sin(en.heading) * 0.34;
+        _q.setFromEuler(_e.set(en.alive ? 0 : -en.fall * 1.25, en.heading, 0, 'YXZ'));
+        _m4.compose(_v.set(fx, gy + bob + (en.alive ? 0 : 0.1), fz), _q, _s.set(1, 1, 1));
+        eFlagPoles.setMatrixAt(en.flagIdx, _m4);
+        _m4.compose(_v.set(fx - Math.sin(en.heading) * en.fall * 4.6,
+          gy + bob + 5.3 * (1 - en.fall) + (en.alive ? 0 : 0.3),
+          fz - Math.cos(en.heading) * en.fall * 4.6), _q, _s.set(1, 1, 1));
+        eFlagCloths.setMatrixAt(en.flagIdx, _m4);
+      }
+      if (en.type === 'cav') {
+        const hs = Math.sin(en.heading), hc = Math.cos(en.heading);
+        const legBase = (en.div === 0 ? en.meshIdx : 60 + en.meshIdx) * 4;
+        const amp = clamp(en.speed / 13, 0, 1) * 0.75;
+        const legPos = [[0.28, 0.72, 0], [-0.28, 0.72, 0.12], [0.30, -0.78, 0.55], [-0.30, -0.78, 0.67]];
+        legPos.forEach(([lx, lz, off], l) => {
+          const swing = Math.sin((en.phase + off) * Math.PI * 2) * amp;
+          const vis = en.alive ? en.scale : 0;
+          _q.setFromEuler(_e.set(swing, en.heading, 0, 'YXZ'));
+          _m4.compose(
+            _v.set(en.x + hc * lx * en.scale + hs * lz * en.scale,
+                   gy + 1.38 * en.scale + bob,
+                   en.z - hs * lx * en.scale + hc * lz * en.scale),
+            _q, _s.set(vis, vis, vis));
+          eCavLegs.setMatrixAt(legBase + l, _m4);
+        });
+        // 指物（赤旗）：騎手の背後
+        const bx = en.x - hs * 0.55, bz = en.z - hc * 0.55;
+        _q.setFromEuler(_e.set(en.alive ? 0 : -en.fall * 1.2, en.heading, 0, 'YXZ'));
+        _m4.compose(_v.set(bx, gy + bob + 3.15 * (1 - en.fall * 0.8), bz), _q, _s.set(1, 1, 1));
+        eSashiPoles.setMatrixAt(en.sashiIdx, _m4);
+        _m4.compose(_v.set(bx, gy + bob + 4.32 * (1 - en.fall * 0.8), bz), _q, _s.set(1, 1, 1));
+        eSashiCloths.setMatrixAt(en.sashiIdx, _m4);
+        if (en.horoiIdx >= 0) {
+          const wind = clamp01(en.speed / 12);
+          const flutter = Math.sin(enemyTime * 5.2 + en.horoiIdx * 1.7) * 0.045 * wind;
+          const inflate = (0.80 + wind * 0.34 + flutter) * (en.alive ? 1 : 0.55);
+          const back = 0.92 + wind * 0.24;
+          _q.setFromEuler(_e.set(-0.06 - wind * 0.34 + flutter * 0.8 - en.fall * 0.9,
+            en.heading, Math.sin(enemyTime * 3.4 + en.horoiIdx) * (0.03 + 0.07 * wind), 'YXZ'));
+          _m4.compose(
+            _v.set(en.x - hs * back, gy + bob + (2.78 + wind * 0.26) * (1 - en.fall * 0.55),
+                   en.z - hc * back), _q,
+            _s.set(1.10 * inflate, 1.08 * (0.92 + wind * 0.14), 1.10 * inflate));
+          eHoroi.setMatrixAt(en.horoiIdx, _m4);
+        }
+      }
+    }
+    for (const m of enemyMeshes) m.instanceMatrix.needsUpdate = true;
   }
 
 
@@ -44822,7 +45129,7 @@ window.SoundData = {
     // 刀音（A 5割／B・D 各2.5割のランダム）。当たった時にも重ねない
     if (window.GameSound) GameSound.katana();
   }
-  function knockEnemy(en, vx, vz, kind) {
+  function knockEnemy(en, vx, vz, kind, countKill = true) {
     if (!en.alive) return;
     en.alive = false; en.fall = 0.001;
     en.vx = vx; en.vz = vz;
@@ -44832,8 +45139,10 @@ window.SoundData = {
     en.airY = 0;
     en.spin = (en.phase - 0.5) * 1.5 * clamp(sp / 11, 0.25, 1) * (kind === 'body' ? 1 : 0.45);
     en.fallSpeed = 1.7 + clamp(sp, 0, 14) * 0.15;
-    kills++;
-    killEl.textContent = '討ち取り ' + kills;
+    if (countKill) {
+      kills++;
+      killEl.textContent = '討ち取り ' + kills;
+    }
     if (kind === 'sword') shake = Math.max(shake, 0.16);
     // 刀音は振った時に鳴らすので、ここでは重ねない（二重にうるさくしない）
   }
@@ -44846,7 +45155,7 @@ window.SoundData = {
     const side = clamp((en.x - a.x) * cos - (en.z - a.z) * sin, -1, 1);
     knockEnemy(en,
       sin * speed * 0.78 + cos * side * speed * 0.22,
-      cos * speed * 0.78 - sin * side * speed * 0.22, 'body');
+      cos * speed * 0.78 - sin * side * speed * 0.22, 'body', who === 'leader');
     // 土煙：蹄と敵の足元から
     const gy = world.heightAt(en.x, en.z);
     for (let k = 0; k < 4; k++) spawnSmoke(en.x, gy + 0.35, en.z,
@@ -44882,25 +45191,6 @@ window.SoundData = {
       }
     }
   }
-  let volleyRank = 0, volleyTimer = 0, volleyReload = 0;
-  function fireVolley(rank) {
-    for (const en of enemies) {
-      if (!en.alive || en.rank !== rank) continue;
-      const gy = world.heightAt(en.x, en.z);
-      spawnSmoke(en.x, gy + 1.55, en.z - 1.1,
-        (Math.random() - 0.5) * 1.4, 0.7 + Math.random() * 0.7, -5.5 - Math.random() * 2.5,
-        2.2 + Math.random() * 1.4);
-    }
-    if (window.GameSound) GameSound.volley();   // 一斉射撃（実録の重ね鳴らし）
-    shake = Math.max(shake, 0.10);
-    // 殿の周りに土煙が上がる（弾が掠める）
-    const st = leader.state;
-    for (let i = 0; i < 14; i++) {
-      spawnSmoke(st.x + (Math.random() - 0.5) * 16, world.heightAt(st.x, st.z) + 0.4,
-        st.z + (Math.random() - 0.5) * 16,
-        (Math.random() - 0.5) * 2, 1.6 + Math.random() * 1.6, (Math.random() - 0.5) * 2, 0.9);
-    }
-  }
   function updateCombat(dt) {
     const st = leader.state;
     swingCool = Math.max(0, swingCool - dt);
@@ -44926,18 +45216,57 @@ window.SoundData = {
     const allies = [];
     for (const f of followers) if (f.active) allies.push({ a: f.state, who: f });
     for (const ex of extras) if (ex.visible) allies.push({ a: ex, who: ex });
+    for (const { who } of allies) who.contactCool = Math.max(0, (who.contactCool || 0) - dt);
     frameHits = 0;
     for (const en of enemies) {
       if (!en.alive) continue;
       const dx = en.x - st.x, dz = en.z - st.z;
       const dist2 = dx * dx + dz * dz;
-      if (swinging && dist2 < 13.5) {
+      if (swinging && dist2 < (en.type === 'cav' ? 17 : 13.5)) {
         const fwd = dx * sin + dz * cos, left = dx * cos - dz * sin;
         if (fwd > -1.2 && left < 2.6) {
           knockEnemy(en, sin * (4 + Math.abs(st.speed) * 0.55) - cos * 2.2,
             cos * (4 + Math.abs(st.speed) * 0.55) + sin * 2.2, 'sword');
           continue;
         }
+      }
+      if (en.type === 'cav') {
+        // 敵騎馬との正面衝突：互いに減速して沈む。速さで勝れば落馬させる
+        if (dist2 < 5.3 && Math.abs(st.speed) > 4 && en.contactCool <= 0) {
+          en.contactCool = 0.35;
+          en.dip = Math.min(1, en.dip + 0.7);
+          impact.dip = Math.min(1, impact.dip + 0.65);
+          impact.push = Math.min(1, impact.push + 0.6);
+          shake = Math.max(shake, 0.22);
+          const rel = Math.abs(st.speed) + en.speed;
+          st.speed *= 0.86;
+          en.speed *= 0.45;
+          if (impact.soundT <= 0) {
+            impact.soundT = 0.12;
+            if (window.GameSound) GameSound.play('armor_rattle', { gain: 0.6, duration: 0.45, rate: 0.8 });
+            playNoise(0.16, 320, 70, 0.32, 'lowpass');
+          }
+          if (rel > 17 && Math.random() < 0.55) {
+            knockEnemy(en, sin * Math.abs(st.speed) * 0.5, cos * Math.abs(st.speed) * 0.5, 'body');
+          }
+          continue;
+        }
+        if (dist2 > 3600) continue;
+        for (const { a, who } of allies) {
+          const ax = en.x - a.x, az = en.z - a.z;
+          if (ax * ax + az * az < 5.3 && Math.abs(a.speed) > 5 && en.contactCool <= 0) {
+            en.contactCool = 0.35;
+            en.dip = Math.min(1, en.dip + 0.6);
+            en.speed *= 0.55;
+            if (who.dip !== undefined) who.dip = Math.min(1, (who.dip || 0) + 0.6);
+            if (Math.random() < 0.3) {
+              knockEnemy(en, Math.sin(a.heading) * Math.abs(a.speed) * 0.45,
+                Math.cos(a.heading) * Math.abs(a.speed) * 0.45, 'body', false);
+            }
+            break;
+          }
+        }
+        continue;
       }
       if (Math.abs(st.speed) > 5 && dist2 < 3.2) {
         bodyContact(en, st, 'leader');
@@ -44946,22 +45275,11 @@ window.SoundData = {
       if (dist2 > 3600) continue;   // 遠くの敵は配下判定を省く
       for (const { a, who } of allies) {
         const ax = en.x - a.x, az = en.z - a.z;
-        if (ax * ax + az * az < 3.6 && Math.abs(a.speed) > 5) {
+        if (ax * ax + az * az < 3.6 && Math.abs(a.speed) > 5 && (who.contactCool || 0) <= 0) {
+          who.contactCool = 0.55;
           bodyContact(en, a, who);
           break;
         }
-      }
-    }
-    // 鉄砲隊の一斉射撃：近づくと段ごとに撃ってくる
-    volleyReload = Math.max(0, volleyReload - dt);
-    const distToEnemy = ENEMY_Z - st.z;
-    if (distToEnemy < 118 && distToEnemy > -12 && Math.abs(st.speed) > 2 && volleyReload <= 0) {
-      volleyTimer -= dt;
-      if (volleyTimer <= 0) {
-        fireVolley(volleyRank);
-        volleyRank++;
-        volleyTimer = 0.95;
-        if (volleyRank >= 6) { volleyRank = 0; volleyReload = 6.5; }
       }
     }
     // 煙
@@ -44999,37 +45317,172 @@ window.SoundData = {
     const wb = document.getElementById('tWeapon');
     if (wb) wb.textContent = w === 'sword' ? '弓へ' : '剣へ';
   }
+  // ---- 和弓（長弓・上下非対称、握りは下寄り。竹の節と籐巻き、引き絞りでしなる）----
   const bowGroup = new THREE.Group();
   const bowPivot = new THREE.Group();
-  bowPivot.position.set(0.42, 2.48, 0.55);
-  const bowLimb = new THREE.Mesh(new THREE.TorusGeometry(0.82, 0.028, 6, 24, 2.25),
-    new THREE.MeshStandardMaterial({ color: 0x5a3a1c, roughness: 0.85 }));
-  bowLimb.rotation.z = Math.PI / 2 - 1.125;
-  bowLimb.rotation.y = Math.PI / 2;
-  const bowArm = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.045, 0.66, 7),
-    new THREE.MeshStandardMaterial({ color: 0x5a6472, roughness: 0.8 }));
-  bowArm.rotation.x = Math.PI / 2 - 0.25;
-  bowArm.position.set(0.05, -0.05, -0.30);
+  bowPivot.position.set(0.62, 2.42, 0.72);
+  bowPivot.rotation.z = -0.05;   // 手の内の傾き
+  function bambooTexture() {
+    const c = document.createElement('canvas'); c.width = 64; c.height = 512;
+    const g = c.getContext('2d');
+    const grad = g.createLinearGradient(0, 0, 64, 0);
+    grad.addColorStop(0, '#7d5327'); grad.addColorStop(0.35, '#c79a58');
+    grad.addColorStop(0.55, '#dcb877'); grad.addColorStop(0.8, '#a87c40');
+    grad.addColorStop(1, '#6e4a22');
+    g.fillStyle = grad; g.fillRect(0, 0, 64, 512);
+    // 竹の繊維（縦筋）
+    for (let i = 0; i < 90; i++) {
+      g.strokeStyle = `rgba(${90 + Math.random() * 60},${60 + Math.random() * 40},20,${0.10 + Math.random() * 0.16})`;
+      g.lineWidth = 1;
+      const x = Math.random() * 64;
+      g.beginPath(); g.moveTo(x, 0); g.lineTo(x + (Math.random() - 0.5) * 4, 512); g.stroke();
+    }
+    // 節
+    for (const y of [36, 118, 205, 300, 392, 468]) {
+      g.fillStyle = 'rgba(70,44,18,0.85)'; g.fillRect(0, y, 64, 5);
+      g.fillStyle = 'rgba(240,214,160,0.8)'; g.fillRect(0, y + 5, 64, 2);
+      g.fillStyle = 'rgba(90,58,24,0.45)'; g.fillRect(0, y - 4, 64, 4);
+    }
+    // 籐巻き（握り＝下から約1/3、v≈0.67付近と両端）
+    const rattan = (y0, y1) => {
+      for (let y = y0; y < y1; y += 5) {
+        g.fillStyle = (y / 5) % 2 ? '#4a2f16' : '#5d3c1e';
+        g.fillRect(0, y, 64, 5);
+        g.fillStyle = 'rgba(220,180,120,0.35)'; g.fillRect(0, y, 64, 1);
+      }
+    };
+    rattan(318, 372);        // 握り（革＋籐）
+    rattan(6, 30); rattan(482, 506);   // 両端
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    return tex;
+  }
+  function featherTexture() {
+    const c = document.createElement('canvas'); c.width = 64; c.height = 128;
+    const g = c.getContext('2d');
+    g.clearRect(0, 0, 64, 128);
+    for (let y = 4; y < 124; y += 7) {
+      g.fillStyle = (y / 7) % 2 ? 'rgba(238,230,214,0.96)' : 'rgba(96,72,50,0.96)';
+      const wdt = 26 * Math.sin(Math.PI * (y / 128)) + 3;
+      g.beginPath();
+      g.moveTo(32, y); g.lineTo(32 + wdt, y + 9); g.lineTo(32 + wdt, y + 13); g.lineTo(32, y + 6);
+      g.closePath(); g.fill();
+      g.beginPath();
+      g.moveTo(32, y); g.lineTo(32 - wdt, y + 9); g.lineTo(32 - wdt, y + 13); g.lineTo(32, y + 6);
+      g.closePath(); g.fill();
+    }
+    g.fillStyle = '#7a5c34'; g.fillRect(30, 0, 4, 128);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+  // 弓身の曲線：握り原点、上へ1.48m・下へ0.74m。drawで両端が後ろへしなる
+  const BOW_UP = 1.48, BOW_DOWN = 0.74;
+  function bowPoint(t, draw) {
+    // t: 0=下端 1=上端。握りは t=1/3
+    const y = -BOW_DOWN + t * (BOW_UP + BOW_DOWN);
+    const d = Math.abs(t - 1 / 3) / (t > 1 / 3 ? 2 / 3 : 1 / 3);   // 握りからの距離 0..1
+    const brace = -0.175 * Math.pow(d, 1.7);                        // 張った状態の反り
+    const flex = -0.16 * draw * Math.pow(d, 2.1);                   // 引き絞りのしなり
+    const recurve = 0.05 * Math.pow(Math.max(0, d - 0.82) / 0.18, 2); // 両端の返り
+    return { y, z: brace + flex + recurve, d };
+  }
+  function bowLimbGeometry(draw) {
+    const N = 36;
+    const pos = [], uv = [], idx = [];
+    for (let i = 0; i <= N; i++) {
+      const t = i / N;
+      const pt = bowPoint(t, draw);
+      const pt2 = bowPoint(Math.min(1, t + 0.01), draw);
+      let ny = -(pt2.z - pt.z), nz = (pt2.y - pt.y);
+      const nl = Math.hypot(ny, nz) || 1; ny /= nl; nz /= nl;
+      const w = 0.058 * (1 - 0.52 * pt.d) + 0.008;    // 幅：握り太く両端細く
+      const th = 0.026 * (1 - 0.42 * pt.d) + 0.005;   // 厚み
+      const corners = [
+        [-w / 2, -th / 2], [w / 2, -th / 2], [w / 2, th / 2], [-w / 2, th / 2],
+      ];
+      for (const [cx, cz] of corners) {
+        pos.push(cx, pt.y + ny * cz, pt.z + nz * cz);
+        uv.push(cx > 0 ? 1 : 0, t);
+      }
+      if (i < N) {
+        const a = i * 4, b = (i + 1) * 4;
+        for (let f = 0; f < 4; f++) {
+          const f2 = (f + 1) % 4;
+          idx.push(a + f, b + f, b + f2, a + f, b + f2, a + f2);
+        }
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    return geo;
+  }
+  const bowLimb = new THREE.Mesh(bowLimbGeometry(0),
+    new THREE.MeshStandardMaterial({ map: bambooTexture(), roughness: 0.42, metalness: 0.05, emissive: 0x2a1a08 }));
+  // 弦（麻弦・細い円柱2本）
+  const stringMat = new THREE.MeshStandardMaterial({ color: 0xd8cdb4, roughness: 0.9 });
+  const stringUp = new THREE.Mesh(new THREE.CylinderGeometry(0.0085, 0.0085, 1, 5), stringMat);
+  const stringDown = new THREE.Mesh(new THREE.CylinderGeometry(0.0085, 0.0085, 1, 5), stringMat);
+  function placeString(mesh, ax, ay, az, bx, by, bz) {
+    const dx = bx - ax, dy = by - ay, dz = bz - az;
+    const len = Math.hypot(dx, dy, dz) || 0.001;
+    mesh.position.set((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2);
+    mesh.scale.set(1, len, 1);
+    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0),
+      new THREE.Vector3(dx / len, dy / len, dz / len));
+  }
+  // つがえた矢（鏃・竹の矢柄・鷹羽の矢羽根）
   const nockArrow = new THREE.Group();
-  const nockShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.95, 5),
-    new THREE.MeshStandardMaterial({ color: 0xc9a86a, roughness: 0.8 }));
+  const nockShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.0085, 0.0085, 0.98, 6),
+    new THREE.MeshStandardMaterial({ color: 0xb98d54, roughness: 0.7 }));
   nockShaft.rotation.x = Math.PI / 2;
-  const nockHead = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.14, 6),
-    new THREE.MeshStandardMaterial({ color: 0xdfe6ee, metalness: 0.8, roughness: 0.3 }));
+  const nockHead = new THREE.Mesh(new THREE.ConeGeometry(0.020, 0.11, 8),
+    new THREE.MeshStandardMaterial({ color: 0xc7d2dc, metalness: 0.85, roughness: 0.35 }));
   nockHead.rotation.x = Math.PI / 2;
-  nockHead.position.z = 0.54;
+  nockHead.position.z = 0.545;
+  const featherMat = new THREE.MeshStandardMaterial({
+    map: featherTexture(), transparent: true, side: THREE.DoubleSide,
+    roughness: 0.9, alphaTest: 0.35 });
+  for (let i = 0; i < 3; i++) {
+    const f = new THREE.Mesh(new THREE.PlaneGeometry(0.085, 0.24), featherMat);
+    f.rotation.x = Math.PI / 2;
+    f.rotation.y = (i / 3) * Math.PI * 2;
+    f.position.z = -0.36;
+    // 羽根面が矢柄の軸を含むよう回す
+    const holder = new THREE.Group();
+    holder.rotation.z = (i / 3) * Math.PI * 2;
+    f.rotation.set(0, Math.PI / 2, 0);
+    f.position.set(0.026, 0, -0.36);
+    holder.add(f);
+    nockArrow.add(holder);
+  }
   nockArrow.add(nockShaft, nockHead);
-  const stringGeo = new THREE.BufferGeometry();
-  stringGeo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(9), 3));
-  const bowString = new THREE.Line(stringGeo,
-    new THREE.LineBasicMaterial({ color: 0xe8e2d2 }));
-  bowPivot.add(bowLimb, bowArm, nockArrow, bowString);
+  bowPivot.add(bowLimb, stringUp, stringDown, nockArrow);
   bowGroup.add(bowPivot);
   bowGroup.visible = false;
   scene.add(bowGroup);
-  // 放たれた矢
+  let bowDrawShown = -1;
+  function updateBowShape(draw) {
+    if (Math.abs(draw - bowDrawShown) < 0.008) return;
+    bowDrawShown = draw;
+    const old = bowLimb.geometry;
+    bowLimb.geometry = bowLimbGeometry(draw);
+    old.dispose();
+    const top = bowPoint(1, draw), bot = bowPoint(0, draw);
+    const nockZ = -0.175 - 0.54 * draw;   // 弦の中央（矢筈）
+    placeString(stringUp, 0, top.y, top.z, 0.035, 0.03, nockZ);
+    placeString(stringDown, 0, bot.y, bot.z, 0.035, 0.03, nockZ);
+    nockArrow.position.set(0.035, 0.03, nockZ + 0.49);
+  }
+  updateBowShape(0);
+  // 放たれた矢（味方＝白金の軌跡、敵＝赤橙の軌跡。着弾まで残像が見える）
+  const ARROW_N = 90, TRAIL_H = 24;
   const arrows = [];
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < ARROW_N; i++) {
     const g = new THREE.Group();
     const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.95, 5),
       new THREE.MeshStandardMaterial({ color: 0xc9a86a, roughness: 0.8 }));
@@ -45043,7 +45496,83 @@ window.SoundData = {
     g.add(shaft, head, fletch);
     g.visible = false;
     scene.add(g);
-    arrows.push({ mesh: g, vel: new THREE.Vector3(), life: 0 });
+    arrows.push({ mesh: g, vel: new THREE.Vector3(), life: 0, owner: 'player',
+      hist: new Float32Array(TRAIL_H * 3), histN: 0 });
+  }
+  // 軌跡は全矢分を1つの線＋点で描く（描画回数を増やさない）
+  const trailSegPos = new Float32Array(ARROW_N * (TRAIL_H - 1) * 2 * 3);
+  const trailSegCol = new Float32Array(ARROW_N * (TRAIL_H - 1) * 2 * 3);
+  const trailGeo = new THREE.BufferGeometry();
+  trailGeo.setAttribute('position', new THREE.BufferAttribute(trailSegPos, 3));
+  trailGeo.setAttribute('color', new THREE.BufferAttribute(trailSegCol, 3));
+  const trailLines = new THREE.LineSegments(trailGeo, new THREE.LineBasicMaterial({
+    vertexColors: true, transparent: true, opacity: 0.85,
+    blending: THREE.AdditiveBlending, depthWrite: false }));
+  trailLines.frustumCulled = false;
+  scene.add(trailLines);
+  const trailPtPos = new Float32Array(ARROW_N * TRAIL_H * 3);
+  const trailPtCol = new Float32Array(ARROW_N * TRAIL_H * 3);
+  const trailPtGeo = new THREE.BufferGeometry();
+  trailPtGeo.setAttribute('position', new THREE.BufferAttribute(trailPtPos, 3));
+  trailPtGeo.setAttribute('color', new THREE.BufferAttribute(trailPtCol, 3));
+  const dotCanvas = document.createElement('canvas'); dotCanvas.width = dotCanvas.height = 64;
+  {
+    const dg = dotCanvas.getContext('2d');
+    const rg = dg.createRadialGradient(32, 32, 2, 32, 32, 30);
+    rg.addColorStop(0, 'rgba(255,255,255,1)');
+    rg.addColorStop(0.45, 'rgba(255,255,255,0.55)');
+    rg.addColorStop(1, 'rgba(255,255,255,0)');
+    dg.fillStyle = rg; dg.fillRect(0, 0, 64, 64);
+  }
+  const dotTex = new THREE.CanvasTexture(dotCanvas);
+  const trailPoints = new THREE.Points(trailPtGeo, new THREE.PointsMaterial({
+    size: 0.20, map: dotTex, vertexColors: true, transparent: true, opacity: 0.8,
+    blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true }));
+  trailPoints.frustumCulled = false;
+  scene.add(trailPoints);
+  function spawnArrow(owner, x, y, z, vx, vy, vz) {
+    let a = null;
+    for (let k = 0; k < ARROW_N; k++) {
+      const cand = arrows[(arrowNext + k) % ARROW_N];
+      if (cand.life <= 0) { a = cand; arrowNext = (arrowNext + k + 1) % ARROW_N; break; }
+    }
+    if (!a) return null;
+    a.owner = owner;
+    a.mesh.position.set(x, y, z);
+    a.vel.set(vx, vy, vz);
+    a.life = 7;
+    a.histN = 0;
+    a.mesh.visible = true;
+    return a;
+  }
+  function updateArrowTrails() {
+    let sp = 0, pp = 0;
+    for (const a of arrows) {
+      const base = a.owner === 'player' ? [1.0, 0.92, 0.70] : [1.0, 0.42, 0.24];
+      for (let i = 0; i < TRAIL_H; i++) {
+        const has = i < a.histN;
+        const hx = has ? a.hist[i * 3] : 0, hy = has ? a.hist[i * 3 + 1] : -90, hz = has ? a.hist[i * 3 + 2] : 0;
+        const fade = has ? Math.pow(1 - i / TRAIL_H, 1.6) : 0;
+        trailPtPos[pp] = hx; trailPtPos[pp + 1] = hy; trailPtPos[pp + 2] = hz;
+        trailPtCol[pp] = base[0] * fade; trailPtCol[pp + 1] = base[1] * fade; trailPtCol[pp + 2] = base[2] * fade;
+        pp += 3;
+        if (i < TRAIL_H - 1) {
+          const has2 = i + 1 < a.histN;
+          const fade2 = has2 ? Math.pow(1 - (i + 1) / TRAIL_H, 1.6) : 0;
+          trailSegPos[sp] = hx; trailSegPos[sp + 1] = hy; trailSegPos[sp + 2] = hz;
+          trailSegCol[sp] = base[0] * fade; trailSegCol[sp + 1] = base[1] * fade; trailSegCol[sp + 2] = base[2] * fade;
+          trailSegPos[sp + 3] = has2 ? a.hist[(i + 1) * 3] : hx;
+          trailSegPos[sp + 4] = has2 ? a.hist[(i + 1) * 3 + 1] : hy;
+          trailSegPos[sp + 5] = has2 ? a.hist[(i + 1) * 3 + 2] : hz;
+          trailSegCol[sp + 3] = base[0] * fade2; trailSegCol[sp + 4] = base[1] * fade2; trailSegCol[sp + 5] = base[2] * fade2;
+          sp += 6;
+        }
+      }
+    }
+    trailGeo.attributes.position.needsUpdate = true;
+    trailGeo.attributes.color.needsUpdate = true;
+    trailPtGeo.attributes.position.needsUpdate = true;
+    trailPtGeo.attributes.color.needsUpdate = true;
   }
   let arrowNext = 0;
   function startDraw() {
@@ -45059,17 +45588,13 @@ window.SoundData = {
     const yaw = st.heading + lookYaw;
     const pitch = lookPitch * 0.9 + 0.035;
     const speed = 26 + 58 * drawAmt;
-    const a = arrows[arrowNext]; arrowNext = (arrowNext + 1) % arrows.length;
-    a.mesh.position.set(
+    spawnArrow('player',
       st.x + Math.sin(yaw) * 1.0,
       world.heightAt(st.x, st.z) + 2.5,
-      st.z + Math.cos(yaw) * 1.0);
-    a.vel.set(
+      st.z + Math.cos(yaw) * 1.0,
       Math.sin(yaw) * Math.cos(pitch) * speed + Math.sin(st.heading) * st.speed * 0.6,
       Math.sin(pitch) * speed,
       Math.cos(yaw) * Math.cos(pitch) * speed + Math.cos(st.heading) * st.speed * 0.6);
-    a.life = 6;
-    a.mesh.visible = true;
     if (window.GameSound) { GameSound.play('bow_release', { gain: 0.8 }); GameSound.play('arrow_whoosh', { gain: 0.6, delay: 0.05 }); }
     drawAmt = 0;
   }
@@ -45081,37 +45606,85 @@ window.SoundData = {
     bowPivot.rotation.x = -lookPitch * 0.9;
     const tremble = drawing && drawAmt >= 1 ? Math.sin(enemyTime * 31) * 0.006 : 0;
     // 一人称では弓が目に近すぎて画面左を塞ぐので、前へ出して少し小さく・低く
-    bowPivot.position.set((firstPerson ? 0.38 : 0.42) + tremble,
-      firstPerson ? 2.42 : 2.48, firstPerson ? 0.80 : 0.55);
-    bowPivot.scale.setScalar(firstPerson ? 0.88 : 1);
-    nockArrow.position.z = 0.28 - drawAmt * 0.52;
-    const tipY = 0.74, tipZ = -0.30;
-    const sp = stringGeo.attributes.position;
-    sp.setXYZ(0, 0, tipY, tipZ);
-    sp.setXYZ(1, 0, 0, -0.20 - drawAmt * 0.52);
-    sp.setXYZ(2, 0, -tipY, tipZ);
-    sp.needsUpdate = true;
-    bowLimb.scale.set(1, 1, 1 + drawAmt * 0.18);
+    bowPivot.position.set((firstPerson ? 0.58 : 0.62) + tremble,
+      firstPerson ? 2.34 : 2.42, firstPerson ? 1.05 : 0.72);
+    bowPivot.scale.setScalar(firstPerson ? 0.92 : 1);
+    updateBowShape(drawing ? drawAmt : 0);
     crossEl.style.opacity = (firstPerson || drawing) ? '1' : '0';
+    // 敵弓兵の射撃：射程に入ったら殿・味方へ放つ（軌跡は赤橙）
+    if (enemyCharge.started) {
+      let enemyArrows = 0;
+      for (const a of arrows) if (a.life > 0 && a.owner === 'enemy') enemyArrows++;
+      for (const en of enemies) {
+        if (!en.alive || en.type !== 'inf' || en.role !== 'bow') continue;
+        en.shootCool = (en.shootCool === undefined
+          ? 1.5 + (en.phase * 6) : en.shootCool - dt);
+        if (en.shootCool > 0) continue;
+        en.shootCool = 4.5 + Math.random() * 4.5;
+        const dx = st.x - en.x, dz = st.z - en.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist < 26 || dist > 92 || enemyArrows >= 30) continue;
+        enemyArrows++;
+        const flight = dist / 36;
+        const tx = st.x + Math.sin(st.heading) * st.speed * flight * 0.75 + (Math.random() - 0.5) * 7;
+        const tz = st.z + Math.cos(st.heading) * st.speed * flight * 0.75 + (Math.random() - 0.5) * 7;
+        const gy0 = world.heightAt(en.x, en.z);
+        const dx2 = tx - en.x, dz2 = tz - en.z;
+        const dist2 = Math.hypot(dx2, dz2);
+        spawnArrow('enemy', en.x, gy0 + 1.7, en.z,
+          dx2 / flight, (world.heightAt(tx, tz) + 1.4 - (gy0 + 1.7)) / flight + 2.8 * flight,
+          dz2 / flight);
+        if (window.GameSound && dist < 70) GameSound.play('arrow_whoosh', { gain: 0.25 });
+      }
+    }
     for (const a of arrows) {
-      if (a.life <= 0) continue;
+      if (a.life <= 0) { a.histN = 0; continue; }
       a.life -= dt;
       a.vel.y -= 5.6 * dt;
       a.mesh.position.addScaledVector(a.vel, dt);
       const pos = a.mesh.position;
       a.mesh.lookAt(pos.x + a.vel.x, pos.y + a.vel.y, pos.z + a.vel.z);
-      if (pos.y <= world.heightAt(pos.x, pos.z) + 0.05) { a.life = Math.min(a.life, 1.2); a.vel.set(0, 0, 0); }
-      if (a.life <= 0) { a.mesh.visible = false; continue; }
-      for (const en of enemies) {
-        if (!en.alive) continue;
-        const dx = en.x - pos.x, dz = en.z - pos.z;
-        if (dx * dx + dz * dz < 1.7 && pos.y < world.heightAt(en.x, en.z) + 2.15) {
-          knockEnemy(en, a.vel.x * 0.22, a.vel.z * 0.22, 'arrow');
-          a.life = 0; a.mesh.visible = false;
-          break;
+      // 軌跡の履歴（先頭が最新）
+      a.hist.copyWithin(3, 0, (TRAIL_H - 1) * 3);
+      a.hist[0] = pos.x; a.hist[1] = pos.y; a.hist[2] = pos.z;
+      a.histN = Math.min(TRAIL_H, a.histN + 1);
+      if (pos.y <= world.heightAt(pos.x, pos.z) + 0.05) {
+        a.life = Math.min(a.life, 1.2); a.vel.set(0, 0, 0);
+      }
+      if (a.life <= 0) { a.mesh.visible = false; a.histN = 0; continue; }
+      if (a.owner === 'player') {
+        for (const en of enemies) {
+          if (!en.alive) continue;
+          const dx = en.x - pos.x, dz = en.z - pos.z;
+          const rr = en.type === 'cav' ? 2.6 : 1.7;
+          const hh = en.type === 'cav' ? 3.5 : 2.15;
+          if (dx * dx + dz * dz < rr && pos.y < world.heightAt(en.x, en.z) + hh) {
+            knockEnemy(en, a.vel.x * 0.22, a.vel.z * 0.22, 'arrow');
+            a.life = 0; a.mesh.visible = false; a.histN = 0;
+            break;
+          }
+        }
+      } else if (a.vel.lengthSq() > 1) {
+        // 敵の矢：殿に当たれば衝撃、味方歩兵に当たれば倒れる
+        const dx = st.x - pos.x, dz = st.z - pos.z;
+        if (dx * dx + dz * dz < 2.6 && pos.y < world.heightAt(st.x, st.z) + 3.4) {
+          impact.dip = Math.min(1, impact.dip + 0.4);
+          shake = Math.max(shake, 0.14);
+          a.life = 0; a.mesh.visible = false; a.histN = 0;
+          continue;
+        }
+        for (const p of infantry) {
+          if (!p.alive) continue;
+          const px = p.x - pos.x, pz = p.z - pos.z;
+          if (px * px + pz * pz < 1.5 && pos.y < world.heightAt(p.x, p.z) + 2.1) {
+            knockInfantry(p, a.vel.x * 0.18, a.vel.z * 0.18);
+            a.life = 0; a.mesh.visible = false; a.histN = 0;
+            break;
+          }
         }
       }
     }
+    updateArrowTrails();
   }
 
   let camHeading = 0, formHeading = 0, lastSpeed = 0, camAccel = 0;
@@ -45141,13 +45714,11 @@ window.SoundData = {
     kills = 0; killEl.textContent = '討ち取り 0';
     impact.dip = 0; impact.push = 0; impact.hits = 0; impact.lastDropKmh = 0;
     if (window.GameSound) GameSound.resetCharge();
-    volleyRank = 0; volleyTimer = 0; volleyReload = 0;
+    enemyCharge.started = false; enemyCharge.t = 0;
     for (const en of enemies) {
       en.alive = true; en.fall = 0; en.vx = 0; en.vz = 0; en.vy = 0; en.airY = 0; en.spin = 0;
-      const rank = en.rank, colIdx = enemies.indexOf(en) % 50;
-      const jitter = ((enemies.indexOf(en) * 73) % 17) / 17 - 0.5;
-      en.x = (colIdx - 24.5) * 2.05 + (rank % 2) * 1.02 + jitter * 0.7;
-      en.z = ENEMY_Z + rank * 3.4 + jitter * 0.9;
+      en.speed = 0; en.dip = 0; en.contactCool = 0; en.meleeT = 0; en.passT = 0;
+      en.x = en.homeX; en.z = en.homeZ; en.heading = en.homeHeading;
     }
   }
   placeFollowers();
@@ -45232,20 +45803,13 @@ window.SoundData = {
     vhsBtn.blur();
   }
   vhsBtn.addEventListener('click', () => { startSound(); toggleVhs(); });
-  // UI表示切替（H／上中央の小さなボタン）：説明文・パネル・HUD・ボタンを隠す。切替ボタンだけ残る
+  // UI表示切替（H／上中央の小さなボタン）：説明文・パネル・HUD・設定ボタンを隠す。
+  // コントローラー（左スティック）と右操作ボタンは隠さない（操作を続けられる）
   const uiBtn = document.getElementById('uiBtn');
   function toggleUi() {
     const hidden = document.body.classList.toggle('ui-hidden');
     uiBtn.textContent = hidden ? (IS_TOUCH ? 'UI' : 'UIを戻す（H）')
                                : (IS_TOUCH ? 'UIを隠す' : 'UIを隠す（H）');
-    if (hidden) {   // 隠した瞬間に操作が張り付かないよう入力をほどく
-      touch.throttle = 0; touch.brake = 0; touch.steer = 0;
-      const knob = document.getElementById('stickKnob');
-      if (knob) knob.style.transform = '';
-      const base = document.getElementById('stickBase');
-      if (base) base.classList.remove('active');
-      if (drawing) releaseArrow();
-    }
     uiBtn.blur();
   }
   if (IS_TOUCH) uiBtn.textContent = 'UIを隠す';
@@ -45646,6 +46210,30 @@ window.SoundData = {
     getFollowers: () => followers.map((f) => f.state),
     getExtras: () => extras,
     getEnemies: () => enemies,
+    getEnemyInfo: () => ({
+      total: enemies.length,
+      alive: enemies.filter((e) => e.alive).length,
+      cav: enemies.filter((e) => e.type === 'cav').length,
+      inf: enemies.filter((e) => e.type === 'inf').length,
+      spear: enemies.filter((e) => e.role === 'spear').length,
+      bow: enemies.filter((e) => e.role === 'bow').length,
+      flagRole: enemies.filter((e) => e.role === 'flag').length,
+      swordRole: enemies.filter((e) => e.role === 'sword').length,
+      flagBearers: enemies.filter((e) => e.flagIdx >= 0).length,
+      horoi: enemies.filter((e) => e.horoiIdx >= 0).length,
+      charging: enemyCharge.started,
+      enemyCavSpeed: Math.max(...enemies.filter((e) => e.type === 'cav').map((e) => e.speed)),
+      friendlyInfAlive: infantry.filter((p) => p.alive).length,
+      infDisperse: +infDisperse.toFixed(2),
+      infMaxSpeedKmh: Math.round(Math.max(...infantry.map((p) => p.speed)) * 3.6),
+    }),
+    startEnemyCharge,
+    getArrowInfo: () => ({
+      active: arrows.filter((a) => a.life > 0).length,
+      player: arrows.filter((a) => a.life > 0 && a.owner === 'player').length,
+      enemy: arrows.filter((a) => a.life > 0 && a.owner === 'enemy').length,
+      trailPoints: arrows.reduce((n, a) => n + a.histN, 0),
+    }),
     swingSword, getKills: () => kills, setWeapon, toggleFirstPerson,
     getImpact: () => ({ dip: +impact.dip.toFixed(3), push: +impact.push.toFixed(3),
       hits: impact.hits, lastDropKmh: impact.lastDropKmh }),
