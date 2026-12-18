@@ -184,6 +184,32 @@ body.touch #soundBtn { top: 94px; } body.touch #vhsBtn { top: 136px; }
 @media (max-width: 700px) { #caption { font-size: 15px; bottom: 16vh; } }
 body.touch #caption { bottom: 36vh; }
 
+/* 合戦の節目：画面中央の大字幕（大河ドラマ風）。
+   「撤退」は数秒で消え、「勝利」は残る。UI非表示でも出す。 */
+#battleResult { position: fixed; left: 0; right: 0; top: 50%; transform: translateY(-54%);
+  z-index: 8; text-align: center; pointer-events: none; opacity: 0; }
+#battleResultMain { font-family: "Yu Mincho", "Hiragino Mincho ProN", serif;
+  font-size: clamp(56px, 13vw, 118px); font-weight: 700; line-height: 1.08;
+  letter-spacing: .34em; text-indent: .34em; color: #fff6e0;
+  text-shadow: 0 3px 18px rgba(0,0,0,.95), 0 0 8px rgba(0,0,0,.95), 0 0 34px rgba(0,0,0,.8); }
+#battleResultSub { font-family: "Yu Mincho", "Hiragino Mincho ProN", serif;
+  font-size: clamp(15px, 3.4vw, 23px); font-weight: 700; margin-top: 10px;
+  letter-spacing: .30em; text-indent: .30em; color: #ffe9c4;
+  text-shadow: 0 2px 12px rgba(0,0,0,1), 0 0 22px rgba(0,0,0,.85); }
+#battleResult.retreat { animation: battleResultFade 6.5s ease forwards; }
+#battleResult.victory { animation: battleResultStay 1.8s ease forwards; }
+#battleResult.victory #battleResultMain { color: #ffedb8; }
+@keyframes battleResultFade {
+  0% { opacity: 0; transform: translateY(-54%) scale(1.06); }
+  10% { opacity: 1; transform: translateY(-54%) scale(1); }
+  78% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-54%) scale(.995); }
+}
+@keyframes battleResultStay {
+  0% { opacity: 0; transform: translateY(-54%) scale(1.08); }
+  100% { opacity: 1; transform: translateY(-54%) scale(1); }
+}
+
 </style>
 </head>
 <body>
@@ -198,6 +224,12 @@ body.touch #caption { bottom: 36vh; }
 </div>
 
 <div id="caption">建武三年　朝霧 ― 敵陣、前方にあり</div>
+
+<!-- 合戦の節目（敵残り三割で「撤退」、全滅で「勝利」）。大河ドラマ風の中央字幕 -->
+<div id="battleResult" aria-live="polite">
+  <div id="battleResultMain"></div>
+  <div id="battleResultSub"></div>
+</div>
 
 <button id="timeBtn" type="button">夕方にする（T）</button>
 <button id="camBtn" type="button">フリーカメラ（C）</button>
@@ -224,7 +256,7 @@ body.touch #caption { bottom: 36vh; }
 
 <!-- スマホ用タッチ操作（タッチ端末でのみ表示）。スマホFPS式：
      左手＝仮想スティック（上下で足並み、左右で旋回）、右手＝攻撃ボタン周りの弧、
-     画面ドラッグ＝視点。 -->
+     画面ドラッグ＝方向変換（馬が曲がる）。 -->
 <div id="touchUI" hidden>
   <div id="stickZone">
     <div id="stickBase">
@@ -243,7 +275,7 @@ body.touch #caption { bottom: 36vh; }
     <button id="tAction" class="tbtn big" type="button">剣</button>
   </div>
   <button id="tReset" class="tbtn pill" type="button">戻る</button>
-  <div id="touchHint">右側をドラッグで視点／二度タップで正面</div>
+  <div id="touchHint">ドラッグで方向転換</div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
@@ -44809,6 +44841,43 @@ window.SoundData = {
   });
   for (const m of enemyMeshes) if (m.instanceColor) m.instanceColor.needsUpdate = true;
 
+  // 合戦の節目：敵残り三割で「撤退」（敵は本陣の向こうへ退く）、残りゼロで「勝利」
+  const battle = { retreating: false, victory: false, alive: enemies.length };
+  const battleResultEl = document.getElementById('battleResult');
+  const battleResultMainEl = document.getElementById('battleResultMain');
+  const battleResultSubEl = document.getElementById('battleResultSub');
+  function showBattleResult(kind, main, sub) {
+    battleResultMainEl.textContent = main;
+    battleResultSubEl.textContent = sub;
+    battleResultEl.className = '';
+    void battleResultEl.offsetWidth;   // アニメーションを最初から流し直す
+    battleResultEl.className = kind;
+  }
+  function checkBattleResult() {
+    let alive = 0;
+    for (const en of enemies) if (en.alive) alive++;
+    battle.alive = alive;
+    if (!battle.victory && alive === 0) {
+      battle.victory = true;
+      battle.retreating = false;
+      showBattleResult('victory', '勝利', '北条軍、全滅');
+      if (window.GameSound) {
+        GameSound.play('taiko_hit', { gain: 0.85 });
+        GameSound.play('war_cry', { gain: 0.45, delay: 0.25, duration: 6 });
+        GameSound.play('horagai', { gain: 0.5, delay: 0.6 });
+      }
+    } else if (!battle.victory && !battle.retreating
+      && alive > 0 && alive <= Math.floor(enemies.length * 0.3)) {
+      battle.retreating = true;
+      showBattleResult('retreat', '撤退', '北条軍、退く');
+      if (window.GameSound) {
+        GameSound.play('horagai', { gain: 0.6 });
+        GameSound.play('taiko_hit', { gain: 0.7, delay: 0.2 });
+      }
+    }
+    return alive;
+  }
+
   // 敵の突撃：殿が進み出すと、騎馬隊がこちらへ突っ込んでくる
   const enemyCharge = { started: false, t: 0 };
   let enemyTime = 0;
@@ -44820,6 +44889,7 @@ window.SoundData = {
   }
   function updateEnemies(dt) {
     enemyTime += dt;
+    checkBattleResult();
     const lead = leader.state;
     if (!enemyCharge.started &&
         ((Math.abs(lead.speed) > 4 && lead.z > 5) || lead.z > 50)) startEnemyCharge();
@@ -44877,6 +44947,29 @@ window.SoundData = {
             }
           }
         }
+      } else if (battle.retreating) {
+        // --- 撤退：本陣の向こうの集結地へ退く。着いたら殿の方を向いて止まる（最後の抵抗）---
+        const rallyX = en.homeX * 1.12;
+        const rallyZ = Math.max(HONJIN_Z + 42 + en.div * 16 + (en.type === 'inf' ? 14 : 0),
+          en.homeZ + 92);
+        const dxR = rallyX - en.x, dzR = rallyZ - en.z;
+        const distR = Math.hypot(dxR, dzR);
+        if (distR > 5) {
+          const want = Math.atan2(dxR, dzR);
+          const turnRate = en.type === 'cav' ? 0.9 : 2.2;
+          en.heading += clamp(wrapAngle(want - en.heading), -turnRate * dt, turnRate * dt);
+          const top = en.type === 'cav' ? 11.4 : en.maxSpeed;   // 騎馬は殿より遅く、歩兵は馬の2/3
+          const accel = en.type === 'cav' ? 3.6 : 2.6;
+          en.speed = Math.min(top, en.speed + accel * dt);
+          en.x += Math.sin(en.heading) * en.speed * dt;
+          en.z += Math.cos(en.heading) * en.speed * dt;
+        } else {
+          en.speed = Math.max(0, en.speed - 4 * dt);
+          const want = Math.atan2(lead.x - en.x, lead.z - en.z);
+          en.heading += clamp(wrapAngle(want - en.heading), -1.4 * dt, 1.4 * dt);
+        }
+        en.phase = (en.phase + dt * (en.type === 'cav'
+          ? 0.55 + en.speed * 0.16 : 0.7 + en.speed * 0.55)) % 1;
       } else if (enemyCharge.started && enemyCharge.t > ENEMY_DIVS[en.div].delay) {
         // --- 突撃・前進 ---
         const dxL = lead.x - en.x, dzL = lead.z - en.z;
@@ -45611,8 +45704,8 @@ window.SoundData = {
     bowPivot.scale.setScalar(firstPerson ? 0.92 : 1);
     updateBowShape(drawing ? drawAmt : 0);
     crossEl.style.opacity = (firstPerson || drawing) ? '1' : '0';
-    // 敵弓兵の射撃：射程に入ったら殿・味方へ放つ（軌跡は赤橙）
-    if (enemyCharge.started) {
+    // 敵弓兵の射撃：射程に入ったら殿・味方へ放つ（軌跡は赤橙）。撤退中は射たない
+    if (enemyCharge.started && !battle.retreating && !battle.victory) {
       let enemyArrows = 0;
       for (const a of arrows) if (a.life > 0 && a.owner === 'enemy') enemyArrows++;
       for (const en of enemies) {
@@ -45714,6 +45807,10 @@ window.SoundData = {
     kills = 0; killEl.textContent = '討ち取り 0';
     impact.dip = 0; impact.push = 0; impact.hits = 0; impact.lastDropKmh = 0;
     if (window.GameSound) GameSound.resetCharge();
+    battle.retreating = false; battle.victory = false; battle.alive = enemies.length;
+    battleResultEl.className = '';
+    battleResultMainEl.textContent = '';
+    battleResultSubEl.textContent = '';
     enemyCharge.started = false; enemyCharge.t = 0;
     for (const en of enemies) {
       en.alive = true; en.fall = 0; en.vx = 0; en.vz = 0; en.vy = 0; en.airY = 0; en.spin = 0;
@@ -45841,9 +45938,11 @@ window.SoundData = {
   });
   window.addEventListener('blur', () => keys.clear());
   window.addEventListener('pointerdown', startSound);
-  // ドラッグで周りを見回す（横で左右、縦で上下）。ダブルクリックで後方へ戻る
-  // スマホFPS式：タッチの画面ドラッグは視点専用（攻撃は右手ボタン）。二度タップで正面へ。
+  // PCマウスのドラッグで周りを見回す（横で左右、縦で上下）。ダブルクリックで後方へ戻る
+  // スマホのタッチドラッグは方向変換：左右へ引いた量だけ馬が曲がり、進む向きが変わる。
+  // カメラは馬の後ろに追随する（視点は正面へ戻す）。攻撃は右手ボタン。
   let dragId = null, dragX = 0, dragY = 0, downX = 0, downY = 0, downT = 0, lastTapT = 0;
+  let dragSteer = 0;   // タッチドラッグの旋回入力（正=左旋回、スティックと合算）
   const canvas = renderer.domElement;
   function lookDrag(dx, dy, sens) {
     if (freeCam) {
@@ -45858,22 +45957,30 @@ window.SoundData = {
   canvas.addEventListener('pointerdown', (e) => {
     dragId = e.pointerId; dragX = downX = e.clientX; dragY = downY = e.clientY; downT = performance.now();
     if (e.pointerType !== 'touch') startDraw();   // マウスは従来通り：押して弓を引く
-    canvas.setPointerCapture(e.pointerId);
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
     canvas.style.cursor = 'grabbing';
   });
   canvas.addEventListener('pointermove', (e) => {
     if (e.pointerId !== dragId) return;
-    lookDrag(e.clientX - dragX, e.clientY - dragY, e.pointerType === 'touch' ? 0.0060 : 0.0052);
+    if (e.pointerType === 'touch' && !freeCam) {
+      // 方向変換：触れた所から左右へ引いた量が旋回の強さになる（右へ引けば右へ曲がる）。
+      // 指を戻す／離すと旋回は止まる。カメラは馬の後ろに追随させる。
+      dragSteer = clamp(-(e.clientX - downX) / 130, -1, 1);
+      lookYawTarget = 0; lookPitchTarget = 0;
+    } else {
+      lookDrag(e.clientX - dragX, e.clientY - dragY, e.pointerType === 'touch' ? 0.0060 : 0.0052);
+    }
     dragX = e.clientX; dragY = e.clientY;
   });
   const endDrag = (e) => {
     if (e.pointerId !== dragId) return;
     dragId = null;
+    dragSteer = 0;
     if (drawing) { releaseArrow(); return; }
     const isTap = Math.hypot(e.clientX - downX, e.clientY - downY) < 8 &&
       performance.now() - downT < 450;
     if (e.pointerType === 'touch') {
-      // 二度タップで視点を正面へ戻す（攻撃は右手ボタンなのでタップでは振らない）
+      // 二度タップで視点を正面へ戻す（弓の照準ずれを直す。攻撃は右手ボタン）
       if (isTap && performance.now() - lastTapT < 520 && !freeCam) {
         lookYawTarget = 0; lookPitchTarget = 0; lastTapT = 0;
       } else if (isTap) lastTapT = performance.now();
@@ -45898,14 +46005,14 @@ window.SoundData = {
     : ({
     throttle: Math.max(held('KeyW', 'ArrowUp'), touch.throttle),
     brake: Math.max(held('KeyS', 'ArrowDown'), touch.brake),
-    steer: clamp(held('KeyA', 'ArrowLeft') - held('KeyD', 'ArrowRight') + touch.steer, -1, 1),
+    steer: clamp(held('KeyA', 'ArrowLeft') - held('KeyD', 'ArrowRight') + touch.steer + dragSteer, -1, 1),
     handbrake: 0,
   });
 
   // ---- スマホ用タッチ操作（タッチ端末でのみ表示。スマホFPS式）----
   // 左手：仮想スティック（上下＝足並み上げ下げ、左右＝旋回のアナログ）
-  // 右手：大きな攻撃ボタン＋弧状の補助ボタン。攻撃を押したまま指を滑らせると照準も動く。
-  // 画面の空いた所：ドラッグで視点、二度タップで正面（canvas側で処理）。
+  // 右手：大きな攻撃ボタン＋弧状の補助ボタン。弓を押したまま指を滑らせると照準が動く。
+  // 画面の空いた所：ドラッグで方向変換（馬が曲がる）、二度タップで正面（canvas側で処理）。
   if (IS_TOUCH) {
     document.body.classList.add('touch');
     document.getElementById('touchUI').hidden = false;
@@ -45948,7 +46055,7 @@ window.SoundData = {
       base.style.top = stickCy + 'px';
       base.style.bottom = 'auto';
       base.classList.add('active');
-      zone.setPointerCapture(e.pointerId);
+      try { zone.setPointerCapture(e.pointerId); } catch (err) {}
       stickSet(e);
     });
     zone.addEventListener('pointermove', (e) => { if (e.pointerId === stickId) stickSet(e); });
@@ -45970,7 +46077,7 @@ window.SoundData = {
       if (actionId !== null) return;
       actionId = e.pointerId; actX = e.clientX; actY = e.clientY;
       actionBtn.classList.add('on');
-      actionBtn.setPointerCapture(e.pointerId);
+      try { actionBtn.setPointerCapture(e.pointerId); } catch (err) {}
       if (weapon === 'bow') startDraw(); else swingSword();
     });
     actionBtn.addEventListener('pointermove', (e) => {
@@ -46097,7 +46204,8 @@ window.SoundData = {
       GameSound.update(st, dt, panel.params.rush);
       if (st.speed > 3.2) GameSound.charge();
       // 敵陣へ近づいたら鬨の声（間隔制御は sound.js 側）
-      if (st.speed > 5 && Math.hypot(st.x, st.z - ENEMY_Z) < 75) GameSound.battleCry();
+      if (!battle.retreating && !battle.victory
+        && st.speed > 5 && Math.hypot(st.x, st.z - ENEMY_Z) < 75) GameSound.battleCry();
     }
 
     // ---- カメラ：向きに少し遅れて追い、速いほど離れて視野が広がる（街のゲームの追い方）----
@@ -46228,6 +46336,17 @@ window.SoundData = {
       infMaxSpeedKmh: Math.round(Math.max(...infantry.map((p) => p.speed)) * 3.6),
     }),
     startEnemyCharge,
+    getBattleInfo: () => ({
+      total: enemies.length,
+      alive: battle.alive,
+      retreatAt: Math.floor(enemies.length * 0.3),
+      retreating: battle.retreating,
+      victory: battle.victory,
+      text: battleResultMainEl.textContent,
+      subText: battleResultSubEl.textContent,
+      resultClass: battleResultEl.className,
+    }),
+    checkBattleResult,
     getArrowInfo: () => ({
       active: arrows.filter((a) => a.life > 0).length,
       player: arrows.filter((a) => a.life > 0 && a.owner === 'player').length,
@@ -46239,7 +46358,8 @@ window.SoundData = {
       hits: impact.hits, lastDropKmh: impact.lastDropKmh }),
     getWeapon: () => weapon, isDrawing: () => drawing, toggleUi,
     getLook: () => ({ yaw: +lookYawTarget.toFixed(3), pitch: +lookPitchTarget.toFixed(3) }),
-    getTouchInput: () => ({ ...touch }),
+    getTouchInput: () => ({ ...touch, dragSteer }),
+    getInput: () => readInput(),
     toggleFreeCam, isFreeCam: () => freeCam,
     params: panel.params,
     reset,
