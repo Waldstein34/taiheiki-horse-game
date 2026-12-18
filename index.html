@@ -1878,7 +1878,7 @@ window.Prairie = (function () {
       scene.add(cloth);
     }
 
-    // ---- 土の道：敵陣へまっすぐ伸びる ----
+    // ---- 地面に沿う帯（川に使う）----
     function ribbon(x0, x1, z0, z1, segX, segZ, yFn, uvScale) {
       const pos = [], uv = [], idx = [];
       for (let j = 0; j <= segZ; j++) {
@@ -1899,56 +1899,7 @@ window.Prairie = (function () {
       g.computeVertexNormals();
       return g;
     }
-    const roadCv = document.createElement('canvas'); roadCv.width = 256; roadCv.height = 256;
-    {
-      const g = roadCv.getContext('2d'), r = rng(777001);
-      g.fillStyle = '#8f7148'; g.fillRect(0, 0, 256, 256);
-      for (let i = 0; i < 4200; i++) {               // 土の粒と小石
-        g.fillStyle = ['#84683f', '#977a4e', '#7a5f38', '#a08256', '#6e5636'][(r() * 5) | 0];
-        g.fillRect(r() * 256, r() * 256, 1.5 + r() * 5, 1.5 + r() * 4);
-      }
-      for (let i = 0; i < 260; i++) {                // 小石の明暗
-        const x = r() * 256, y = r() * 256, s = 2 + r() * 4;
-        g.fillStyle = 'rgba(60,45,26,0.55)'; g.beginPath(); g.ellipse(x, y + s * 0.4, s, s * 0.55, 0, 0, 7); g.fill();
-        g.fillStyle = 'rgba(195,172,130,0.55)'; g.beginPath(); g.ellipse(x, y, s * 0.85, s * 0.5, 0, 0, 7); g.fill();
-      }
-      g.fillStyle = 'rgba(84,60,34,0.55)';           // 車輪と蹄の轍
-      g.fillRect(52, 0, 26, 256); g.fillRect(178, 0, 26, 256);
-      g.fillStyle = 'rgba(62,44,24,0.55)';
-      g.fillRect(62, 0, 7, 256); g.fillRect(188, 0, 7, 256);
-      g.fillStyle = 'rgba(190,165,120,0.35)';        // 轍の縁の盛り上がり
-      g.fillRect(48, 0, 4, 256); g.fillRect(78, 0, 4, 256);
-      g.fillRect(174, 0, 4, 256); g.fillRect(204, 0, 4, 256);
-      for (let i = 0; i < 90; i++) {                 // 蹄跡
-        const x = 30 + r() * 196, y = r() * 256;
-        g.strokeStyle = 'rgba(58,42,22,0.6)'; g.lineWidth = 2.4;
-        g.beginPath(); g.arc(x, y, 4.5, 0.3, 2.8); g.stroke();
-      }
-      for (let i = 0; i < 500; i++) {                // 道端に混じる草
-        const x = r() < 0.5 ? r() * 34 : 222 + r() * 34, y = r() * 256;
-        g.strokeStyle = ['rgba(84,104,58,0.8)', 'rgba(110,128,72,0.8)'][(r() * 2) | 0];
-        g.lineWidth = 1.6;
-        g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * 7, y - 6 - r() * 8); g.stroke();
-      }
-      const edge = g.createLinearGradient(0, 0, 256, 0);   // 草原へぼかす
-      edge.addColorStop(0, 'rgba(0,0,0,1)'); edge.addColorStop(0.14, 'rgba(0,0,0,0)');
-      edge.addColorStop(0.86, 'rgba(0,0,0,0)'); edge.addColorStop(1, 'rgba(0,0,0,1)');
-      g.globalCompositeOperation = 'destination-out';
-      g.fillStyle = edge; g.fillRect(0, 0, 256, 256);
-    }
-    const roadTex = new T.CanvasTexture(roadCv);
-    roadTex.colorSpace = T.SRGBColorSpace;
-    roadTex.wrapT = T.RepeatWrapping;
-    roadTex.anisotropy = 8;
-    const road = new T.Mesh(
-      ribbon(-3.9, 3.9, -72, 262, 6, 72, (x, z) => heightAt(x, z) + 0.045, [1, 42]),
-      new T.MeshStandardMaterial({ map: roadTex, transparent: true, roughness: 1, depthWrite: false,
-        polygonOffset: true, polygonOffsetFactor: -1 }));
-    road.renderOrder = 1;
-    road.frustumCulled = false;
-    scene.add(road);
-
-    // ---- 川：進路を横切る浅い流れ。道のところは飛び石の浅瀬 ----
+    // ---- 川：進路を横切る浅い流れ。中央は飛び石の浅瀬 ----
     const riverCv = document.createElement('canvas'); riverCv.width = 256; riverCv.height = 128;
     {
       const g = riverCv.getContext('2d'), r = rng(555111);
