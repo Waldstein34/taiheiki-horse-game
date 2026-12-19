@@ -162,7 +162,9 @@ body.touch #soundBtn { top: 94px; } body.touch #vhsBtn { top: 136px; }
     bottom: calc(84px + env(safe-area-inset-bottom)); }
   #stickKnob { width: 52px; height: 52px; margin: -26px 0 0 -26px; }
   #stickLabel { left: 84px; }
-  #touchRight { width: 172px; height: 188px; bottom: calc(10px + env(safe-area-inset-bottom)); }
+  /* 横画面：右4ボタンは右端から離し、まとめて左寄りに置く（相対配置はそのまま） */
+  #touchRight { width: 172px; height: 188px; bottom: calc(10px + env(safe-area-inset-bottom));
+    right: calc(14px + 15vw + env(safe-area-inset-right)); }
   .tbtn.big { width: 82px; height: 82px; font-size: 23px; }
   .tbtn.sub { width: 54px; height: 54px; font-size: 13px; }
   #tWeapon { right: 0; bottom: 92px; }
